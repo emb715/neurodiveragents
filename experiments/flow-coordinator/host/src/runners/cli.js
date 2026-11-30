@@ -12,7 +12,7 @@
  */
 
 import { spawn } from 'node:child_process'
-import { join, dirname } from 'node:path'
+import { join, dirname, delimiter } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { toolCalls } from '../progress.js'
 
@@ -24,7 +24,7 @@ export function workerArgs({ systemPrompt, cwd, tools, sessionId, model, maxTurn
     hooks: {
       PreToolUse: [{
         matcher: 'Write|Edit|MultiEdit|NotebookEdit',
-        hooks: [{ type: 'command', command: `node ${JSON.stringify(HOOK)} ${JSON.stringify(cwd)}` }],
+        hooks: [{ type: 'command', command: `${JSON.stringify(process.execPath)} ${JSON.stringify(HOOK)} ${JSON.stringify(cwd)}` }],
       }],
     },
   }
@@ -61,8 +61,12 @@ export function parseStream(onLine) {
 // Found in the first MCP smoke run: started from inside a Claude Code session,
 // the child inherited CLAUDE_CODE_SESSION_ID and reported the parent's session
 // as its own, so every thread would have resumed the same session.
+//
+// Claude Desktop starts MCP servers without the shell's PATH, so `claude`
+// (a node script) couldn't find node. The node running this server goes first.
 export function childEnv(env = process.env) {
   const { CLAUDE_CODE_SESSION_ID, ...rest } = env
+  rest.PATH = [dirname(process.execPath), rest.PATH].filter(Boolean).join(delimiter)
   return rest
 }
 

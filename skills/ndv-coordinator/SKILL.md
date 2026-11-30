@@ -80,7 +80,7 @@ Emit handoff lines, then the sentinel, as the last lines of your final reply.
 
 # Host bindings
 
-Coordinator mode names six actions and no host tool. Each host below binds them to its own tools. A launcher that knows its host (`claude-flow --coordinator`, the option-3 host) loads only that host's block; otherwise use the block for the host you are running in and ignore the rest.
+Coordinator mode names six actions and no host tool. Each host below binds them to its own tools. A launcher that knows its host (`claude-flow --coordinator`, the ndv-coordinator host) loads only that host's block; otherwise use the block for the host you are running in and ignore the rest.
 
 ## Host: terminal (`claude-flow --coordinator`)
 
@@ -95,7 +95,7 @@ Threads here are subagents, so a thread finishes inside the same turn that start
 | `write_ledger` | Edit `.ndv/ledger.md` in the working directory. Create it with the header row if missing |
 | `save_fact` | Append one line to `.ndv/facts.md` |
 
-## Host: claude.ai project (option 2)
+## Host: claude.ai project
 
 The project coordinator already has thread, message and decision tools. Use them by role:
 
@@ -108,7 +108,7 @@ The project coordinator already has thread, message and decision tools. Use them
 | `write_ledger` | Edit `ndv/ledger.md` in the project's shared files folder. Read it again just before you change it: other sessions write there too |
 | `save_fact` | Project memory, one file per subject |
 
-## Host: ndv-coordinator (option 3)
+## Host: ndv-coordinator (its own chat)
 
 The host defines the tools and runs the ledger in code. The overlap check, the queue, the quiet timer and the file widening are already enforced; your ledger writes add notes and handoffs.
 
@@ -123,7 +123,7 @@ Your final text at the end of a wake is not shown to the person. Only `post_mess
 | `write_ledger` | `mcp__coordinator__write_ledger` |
 | `save_fact` | `mcp__coordinator__save_fact` |
 
-## Host: MCP client (`ndv-coordinator` served over MCP, option 3)
+## Host: MCP client (`ndv-coordinator` served over MCP)
 
 You are the coordinator and the person talks to you directly: your reply is what they see. The `ndv-coordinator` MCP server runs the ledger, the threads and the rules enforced in code (the overlap check, the queue, the quiet timer, file widening, the write guard). Threads work in their own copies of the repository, so write paths in briefs relative to the repository root.
 

@@ -133,3 +133,46 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"Done. TASK
   await assert.rejects(new CliRunner({ bin }).worker({ systemPrompt: 'S', prompt: 'P', cwd: dir, tools: ['Read'] }), /error_max_turns/)
   rmSync(dir, { recursive: true, force: true })
 })
+
+// The real server over stdio, as an MCP client sees it: initialize, list the
+// tools, start a thread, wait for its event. Threads go through a fake `claude`.
+test('mcp over stdio: a client starts a thread through the real server and gets its event', async () => {
+  const { spawn } = await import('node:child_process')
+  const dir = mkdtempSync(join(tmpdir(), 'ndv-mcp-stdio-'))
+  const bin = join(dir, 'claude')
+  writeFileSync(bin, `#!/bin/sh
+cat > /dev/null
+echo '{"type":"system","subtype":"init","session_id":"s-stdio"}'
+echo '{"type":"result","subtype":"success","is_error":false,"result":"Done.\\\\nFILES: src/a.ts\\\\nTASK_1_COMPLETE","session_id":"s-stdio"}'
+`)
+  chmodSync(bin, 0o755)
+  const server = new URL('../src/mcp-server.js', import.meta.url).pathname
+  const child = spawn('node', [server, '--repo', dir, '--no-worktrees'], { env: { ...process.env, NDV_CLAUDE_BIN: bin }, stdio: ['pipe', 'pipe', 'pipe'] })
+  const pending = new Map()
+  let buf = ''
+  child.stdout.on('data', d => {
+    buf += d
+    let i
+    while ((i = buf.indexOf('\n')) !== -1) {
+      const msg = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1)
+      pending.get(msg.id)?.(msg); pending.delete(msg.id)
+    }
+  })
+  let n = 0
+  const rpc = (method, params) => new Promise(res => { const id = ++n; pending.set(id, res); child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n') })
+  const call = async (name, args = {}) => (await rpc('tools/call', { name, arguments: args })).result.content[0].text
+  try {
+    const init = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0' } })
+    assert.match(init.result.instructions, /# Coordinator Mode/)
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n')
+    const names = (await rpc('tools/list', {})).result.tools.map(t => t.name)
+    assert.ok(names.includes('start_thread') && names.includes('next_event'))
+    assert.match(await call('start_thread', { agent: 'ndv-build', brief: 'Do A', files: ['src/a.ts'] }), /Started T1/)
+    const ev = await call('next_event', { wait_seconds: 10 })
+    assert.match(ev, /T1 \(ndv-build\) finished/)
+    assert.match(await call('ledger'), /T1 \| ndv-build .*\| done/)
+  } finally {
+    child.kill()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

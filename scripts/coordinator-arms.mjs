@@ -10,7 +10,7 @@
  *            (options 2 and 3 load exactly this text)
  *
  * Shared by scripts/eval-coordinator.mjs (one wake, action lines) and
- * experiments/flow-coordinator/option-3-sdk-host/eval/scenarios.mjs (several wakes, real host tools).
+ * experiments/flow-coordinator/host/eval/scenarios.mjs (several wakes, real host tools).
  */
 
 import { routingContext } from './routing-context.mjs'

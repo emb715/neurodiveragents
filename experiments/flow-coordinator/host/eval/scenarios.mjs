@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * scenarios.mjs: the multi-wake eval for option 3.
+ * scenarios.mjs: the multi-wake eval for the ndv-coordinator host.
  *
  * The single-turn eval (scripts/eval-coordinator.mjs) scores one wake in isolation. This
  * one runs the real host through several wakes, with a real model as the

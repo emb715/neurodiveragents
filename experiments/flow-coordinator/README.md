@@ -10,9 +10,9 @@ Shipped (checked by `pnpm validate`):
 
 | Path | What it is |
 |---|---|
-| `skills/ndv-coordinator/SKILL.md` | Coordinator mode, loaded after Flow. Maps Flow's Task calls, sentinels, register and reports onto threads, wakes, a saved ledger and a chat. Six host-neutral actions, then one `## Host:` block per host naming the real tool for each: terminal, claude.ai project, the option-3 host, an MCP client |
+| `skills/ndv-coordinator/SKILL.md` | Coordinator mode, loaded after Flow. Maps Flow's Task calls, sentinels, register and reports onto threads, wakes, a saved ledger and a chat. Six host-neutral actions, then one `## Host:` block per host naming the real tool for each: terminal, claude.ai project, the ndv-coordinator host, an MCP client |
 | `bin/coordinator-prompt.mjs` | Builds the prompt: Flow's body (read live) + coordinator mode + one host block. Every host and both evals load prompts through it. `node bin/coordinator-prompt.mjs --list` |
-| `bin/claude-flow --coordinator` | Option 2 in a terminal |
+| `bin/claude-flow --coordinator` | Coordinator mode in a terminal |
 | `scripts/eval-coordinator.mjs`, `scripts/coordinator-arms.mjs` | The single-turn eval and the three arms both evals use |
 | `test/fixtures/coordinator-cases.json`, `test/validate-coordinator.test.js` | 10 single-turn cases and their integrity test |
 
@@ -20,55 +20,79 @@ Still experimental (here):
 
 | Path | What it is |
 |---|---|
-| `option-2-adapter/project-instructions.md` | Option 2 in a claude.ai project: the block to paste into project instructions |
-| `option-3-sdk-host/` | Option 3: our own host. Event loop, saved ledger, file-ownership queue, one worker session per thread in its own git worktree. Runs with a terminal chat, or as an MCP server so any MCP client is the coordinator |
-| `option-3-sdk-host/eval/` | 5 multi-wake scenarios on the real host, scored from its recorded tool calls, ledger and chat |
+| `claude-ai-project.md` | Coordinator mode in a claude.ai project: the block to paste into project instructions |
+| `host/` | The ndv-coordinator host. Event loop, saved ledger, file-ownership queue, one worker session per thread in its own git worktree. Runs with a terminal chat, or as an MCP server so any MCP client is the coordinator |
+| `host/eval/` | 5 multi-wake scenarios on the real host, scored from its recorded tool calls, ledger and chat |
 | `eval/results/` | Raw single-turn results |
 
-## The three options
+## Running it
 
-**Option 1: Flow as it ships.** `bin/claude-flow ndv-flow`. No threads, no chat. It is the `flow` arm of the eval, which is how we find out what coordinator mode adds.
-
-**Option 2: coordinator mode, in a host that already has threads.**
+**In a terminal, threads as subagents.** Shipped:
 
 ```bash
-bin/claude-flow --coordinator                                  # terminal: subagents stand in for threads, ledger in ./.ndv/
+bin/claude-flow --coordinator                                  # ledger in ./.ndv/
 node bin/coordinator-prompt.mjs terminal | less                # the exact prompt it loads
 ```
 
-For a claude.ai project, paste the block in `option-2-adapter/project-instructions.md` into the project instructions. The project's own coordinator prompt can't be replaced, so the block tells it to read Flow and the skill from the repo.
+**In a claude.ai project.** Paste the block in `claude-ai-project.md` into the project instructions. The project's own coordinator prompt can't be replaced, so the block tells it to read Flow and the skill from the repo.
 
-**Option 3: our own host.** Same text, but the host enforces in code what option 2 can only ask for in a prompt: file ownership and queueing, the quiet-thread timer, resume after a restart, the write guard, and the coordinator never seeing a worker's transcript.
+**With the ndv-coordinator host (`host/`).** Same text, but the host enforces in code what a prompt can only ask for: file ownership and queueing, the quiet-thread timer, resume after a restart, the write guard, and the coordinator never seeing a worker's transcript. Each thread is a real session in its own git worktree, on branch `ndv/T<ID>`; merging those branches back is yours to do. State lives in `<repo>/.ndv/coordinator/`.
 
 ```bash
-cd experiments/flow-coordinator/option-3-sdk-host
+cd experiments/flow-coordinator/host
 pnpm install --ignore-workspace                     # its own lockfile, outside the repo's workspace
 pnpm test                                           # fake model and fake `claude` binary, no tokens
 ```
 
-It runs two ways.
+The host runs two ways:
 
-*Terminal chat, the host owns the coordinator* (Agent SDK):
+- **As an MCP server: your MCP client is the coordinator.** This is the main way. See the next section.
+- **With its own terminal chat, where the host runs the coordinator** (Agent SDK):
+
+  ```bash
+  node src/cli.js --repo /path/to/project                   # chat in the terminal
+  node src/cli.js --repo /path/to/project --workers cli     # threads through `claude -p` instead of the SDK
+  node src/cli.js --print-prompt                            # the coordinator's system prompt
+  ```
+
+  Plain text goes to the coordinator, `/t 3 <text>` writes into thread T3, `/d 1 <answer>` answers decision D1, and `/ledger` prints the ledger. `--quiet` hides the progress lines.
+
+## The MCP server
+
+`host/src/mcp-server.js` turns the host into an MCP server. The client you already use (Claude Code, Claude Desktop, any MCP client) becomes the coordinator, and you talk to it as usual. The server does the rest:
+
+- **On connect**, it hands the client Flow plus coordinator mode as its instructions. They are also available as the `coordinator_prompt` tool, for clients that drop server instructions.
+- **Tools.** The six actions are `start_thread`, `message_thread`, `post_message`, `request_decision`, `write_ledger` and `save_fact`. Four more support them: `next_event` waits for something to happen, `answer_decision` records your answer to a decision, `ledger` shows the table, and `person_says` logs a chat message.
+- **Threads.** `start_thread` checks file ownership first: a thread whose files another thread holds is queued behind it. Otherwise the server starts a real `claude -p` session for the agent, in its own worktree, with only that agent's `tools:` list. A hook refuses any write outside the worktree.
+- **Events.** When a thread finishes, replies, goes quiet or is closed, the event waits in a queue. The client collects it with `next_event`, along with the ledger. MCP has no way to wake the client, so the client asks. Each call waits up to 55 seconds, under the 60-second tool timeout most clients use.
+
+Add it to Claude Code:
 
 ```bash
-node src/cli.js --repo /path/to/project                   # chat in the terminal
-node src/cli.js --repo /path/to/project --workers cli     # threads through `claude -p` instead of the SDK
-node src/cli.js --repo /path/to/project --quiet           # without the progress lines
-node src/cli.js --print-prompt                            # the coordinator's system prompt
+claude mcp add ndv-coordinator -- node /abs/path/to/host/src/mcp-server.js --repo /abs/path/to/project
 ```
 
-In the terminal chat: plain text goes to the coordinator, `/t 3 <text>` writes into thread T3, `/d 1 <answer>` answers decision D1, `/ledger` prints the ledger. Dim progress lines show each tool the coordinator and threads call; `--quiet` turns them off.
+Add it to **Claude Desktop** in `claude_desktop_config.json` (Settings → Developer → Edit Config). Restart Desktop afterwards.
 
-*MCP server, any MCP client is the coordinator* (no SDK needed):
-
-```bash
-claude mcp add ndv-coordinator -- node /abs/path/to/option-3-sdk-host/src/mcp-server.js --repo .
-# or run it by hand: node src/mcp-server.js --repo /path/to/project [--workers cli|sdk] [--worker-model m]
+```json
+{
+  "mcpServers": {
+    "ndv-coordinator": {
+      "command": "/abs/path/to/node",
+      "args": ["/abs/path/to/host/src/mcp-server.js", "--repo", "/abs/path/to/project"],
+      "env": { "NDV_CLAUDE_BIN": "/abs/path/to/claude" }
+    }
+  }
+}
 ```
 
-The client (Claude Code, Claude Desktop, any MCP client) is the coordinator and the person talks to it directly. The server sends Flow plus coordinator mode as its `instructions` on initialize (also as the `coordinator_prompt` tool), and exposes the six actions plus `next_event`, `answer_decision`, `person_says` and `ledger`. Events that would wake a hosted coordinator (a thread finished, went quiet, was closed; a decision answered) wait in a queue until the client calls `next_event`. Threads run through `claude -p` by default (`src/runners/cli.js`): one session per thread, resumed by ID, with the agent's own `tools:` list as the only tools, and the write guard wired in as a PreToolUse hook (`src/guard-hook.js`).
+- **Use absolute paths everywhere.** Desktop starts servers without your shell's `PATH`, so it can find neither `node` nor `claude` by name. Use `which node` and `which claude` to get them.
+- **Install first.** Run `pnpm install --ignore-workspace` in `host/` once.
+- **Threads need the `claude` CLI** on the same machine, signed in. Desktop is only the coordinator; each thread is a `claude -p` session.
+- **To try it:** start a new chat and ask for something that needs two specialists, such as "add rate limiting to the login endpoint and review it for security". You should see `start_thread` calls, then `next_event` calls while the threads run, then a plain-language report. Check `/abs/path/to/project/.ndv/coordinator/` for the ledger, and `git worktree list` for the threads' checkouts.
+- **Logs** are in `~/Library/Logs/Claude/mcp-server-ndv-coordinator.log` (macOS) or `%APPDATA%\Claude\logs\` (Windows).
 
-Either way, state lives in `<repo>/.ndv/coordinator/` and each thread works on branch `ndv/T<ID>` in its own worktree. Merging those branches back is yours to do.
+Run by hand: `node src/mcp-server.js --repo /path [--workers cli|sdk] [--worker-model m] [--no-worktrees]`.
 
 ## Measuring it
 
@@ -77,8 +101,8 @@ pnpm run eval:coordinator -- --dry                             # what would run
 pnpm run eval:coordinator -- --runs 3 --out experiments/flow-coordinator/eval/results/<name>.json
 node --test test/validate-coordinator.test.js                  # fixture integrity, no tokens (part of validate)
 
-# Multi-wake: the real option-3 host, a real coordinator, scripted threads
-cd experiments/flow-coordinator/option-3-sdk-host
+# Multi-wake: the real host, a real coordinator, scripted threads
+cd experiments/flow-coordinator/host
 node eval/scenarios.mjs --list
 node eval/scenarios.mjs --models claude-sonnet-5 --runs 2 --out eval/results/<name>.json
 ```
@@ -95,6 +119,7 @@ Flow alone is no better than the plain model, and in a chat it leaks its own voc
 
 ## What's next
 
-- **Option 3 on a real project with several threads at once.** Queueing, the quiet timer and restart are covered by fake-model tests and scripted scenarios only.
-- **Option 2 inside a claude.ai project.** It can't be scored by this harness; it needs a hand run.
-- **Promote option 3** if those hold up: the MCP server is the form that fits every host, so it is the candidate to ship.
+- **The host on a real project with several threads at once.** Queueing, the quiet timer and restart are covered by fake-model tests and scripted scenarios only.
+- **Coordinator mode inside a claude.ai project.** It can't be scored by this harness; it needs a hand run.
+- **Claude Desktop as the coordinator.** Configured as above; not yet run.
+- **Promote the host** if those hold up: the MCP server fits every MCP client, so it is the candidate to ship.

@@ -1,7 +1,7 @@
 // Checks the scenario checks, with a scripted coordinator: no model, no tokens.
 // A coordinator that does the right thing must pass every check; one that does
 // nothing, or the tempting wrong thing, must fail the checks that name it.
-// Run: pnpm test (inside experiments/flow-coordinator/option-3-sdk-host)
+// Run: pnpm test (inside experiments/flow-coordinator/host)
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'

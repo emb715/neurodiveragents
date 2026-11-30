@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * mcp-server.js: the option-3 host as an MCP server, so any MCP client can be
+ * mcp-server.js: the ndv-coordinator host as an MCP server, so any MCP client can be
  * the coordinator.
  *
  * In cli.js the host owns the coordinator: it wakes a model session per event.
@@ -76,7 +76,7 @@ function jsonSchema(params) {
 export const EXTRA_TOOLS = {
   next_event: {
     description: 'Wait for the next event (a thread finished, replied, went quiet or was closed; a decision answered) and get it with the ledger. Call it after acting, and whenever the person asks how things stand. Returns "No new events" when the wait runs out.',
-    params: { wait_seconds: { type: 'number', optional: true, description: 'How long to wait, 0 to 300. Default 60' } },
+    params: { wait_seconds: { type: 'number', optional: true, description: 'How long to wait, 0 to 55. Default 30. Call again if it returns no event' } },
   },
   person_says: {
     description: "Pass the person's message to the host as a chat event, when you want it in the transcript and ledger history. Optional: you can act on their message directly.",
@@ -113,8 +113,10 @@ export function createServer({ host, queue, instructions }) {
       const d = decisions[decisions.length - 1]
       return `${r} Ask the person now, in your reply: "${d.question}" Options: ${(d.options ?? []).map((o, i) => `${i === (d.recommended ?? 0) ? '(recommended) ' : ''}${o}`).join(' / ')}. When they answer, call answer_decision with id ${d.id}.`
     },
-    next_event: async ({ wait_seconds = 60 }) => {
-      const ms = Math.max(0, Math.min(300, Number(wait_seconds) || 0)) * 1000
+    // Capped under 60s: MCP clients built on the TypeScript SDK (Claude
+    // Desktop among them) time a tool call out at 60s by default.
+    next_event: async ({ wait_seconds = 30 }) => {
+      const ms = Math.max(0, Math.min(55, Number(wait_seconds) || 0)) * 1000
       const prompt = await queue.next(ms)
       if (prompt) return prompt
       const running = host.ledger.inFlight().map(r => `T${r.id} ${r.agent}`).join(', ')

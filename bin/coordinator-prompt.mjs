@@ -8,7 +8,7 @@
  *
  * Everything that runs Flow as a coordinator loads the prompt through this
  * file, so they can't drift: `claude-flow --coordinator` (through --print),
- * the option-3 host in experiments/flow-coordinator, and the evals.
+ * the ndv-coordinator host in experiments/flow-coordinator/host, and the evals.
  *
  *   node bin/coordinator-prompt.mjs terminal     # print the prompt for a host
  *   node bin/coordinator-prompt.mjs --list       # list the hosts the skill binds

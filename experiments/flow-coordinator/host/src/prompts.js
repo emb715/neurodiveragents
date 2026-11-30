@@ -2,7 +2,7 @@
  * prompts.js: every prompt the host sends, built from repo files.
  *
  * The coordinator's system prompt comes from bin/coordinator-prompt.mjs, the same
- * builder option 2 and the eval use. A worker's system prompt is its agent
+ * builder every host and the eval use. A worker's system prompt is its agent
  * file minus frontmatter, the rule bin/claude-flow already applies.
  */
 

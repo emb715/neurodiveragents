@@ -2,6 +2,15 @@
 
 Running log of what the experiment has shown. Newest first.
 
+## 2026-11-30 (cleanup): one host, no option numbers; ready for Claude Desktop
+
+- `option-3-sdk-host/` is now `host/` (the SDK is one of its runners, not what it is), and `option-2-adapter/project-instructions.md` is now `claude-ai-project.md`. The skill's host headings no longer say "option 2" or "option 3". Older entries below keep their original wording, with paths updated.
+- A new test drives the real server over stdio as an MCP client would: initialize, tools/list, `start_thread`, `next_event`, `ledger`, with threads through a fake `claude`. Before this, the MCP layer was tested in-process plus one manual smoke run with `claude -p --mcp-config` as the client.
+- Two changes made for Claude Desktop, found by reading how it launches servers, not by running it:
+  - Desktop starts servers without the shell's `PATH`. The `claude` CLI is a node script, and the guard hook ran `node` by name, so both would fail. Workers now get the server's own node prepended to `PATH`, and the hook uses node's absolute path.
+  - MCP clients built on the TypeScript SDK time a tool call out at 60 seconds. `next_event` used to wait up to 300; it now waits up to 55 (default 30).
+- Desktop itself hasn't been run. The README has the config and what to look for.
+
 ## 2026-11-30 (later): promoted to a skill, a Haiku tightening that didn't help, and option 3 over MCP
 
 ### Coordinator mode ships as `skills/ndv-coordinator`
@@ -18,7 +27,7 @@ Three additions aimed at Haiku's misses (handoffs onto an owned file, saving fac
 | Sonnet 5 | 61 | 64 | 77 |
 | Opus 5 | 70 | 68 | 77 |
 
-Still EARNS and GAIN everywhere, but leaving out the changed case and comparing like with like against v3, the tightened text moved 65 to 64 (Haiku), 72 to 70 (Sonnet) and 70 to 71 (Opus): noise. The multi-wake scenarios agree (`option-3-sdk-host/eval/results/2026-11-30-scenarios-adapter-v2.json`, out of 54): Haiku 42 to 43, Sonnet 53 to 53, Opus 47 to 46, with `ambiguous-brief` on Haiku dropping from 9 to 6. Under the project's rule a change has to show a gain to stay, so the text was reverted to v3. The v4 case is kept: it separates the arms on Haiku (control 4 of 9) but not on Opus (6 of 6 for every arm).
+Still EARNS and GAIN everywhere, but leaving out the changed case and comparing like with like against v3, the tightened text moved 65 to 64 (Haiku), 72 to 70 (Sonnet) and 70 to 71 (Opus): noise. The multi-wake scenarios agree (`host/eval/results/2026-11-30-scenarios-adapter-v2.json`, out of 54): Haiku 42 to 43, Sonnet 53 to 53, Opus 47 to 46, with `ambiguous-brief` on Haiku dropping from 9 to 6. Under the project's rule a change has to show a gain to stay, so the text was reverted to v3. The v4 case is kept: it separates the arms on Haiku (control 4 of 9) but not on Opus (6 of 6 for every arm).
 
 ### Option 3 without the SDK: an MCP server and a `claude -p` runner
 
@@ -55,7 +64,7 @@ The margins are much wider than v2's 3 to 4 checks: 8 to 17 checks out of 81. Th
 
 ### Multi-wake eval: the real option-3 host, real coordinator, scripted threads
 
-New: `option-3-sdk-host/eval/scenarios.mjs`. Each scenario drives the real host through 2 to 6 wakes, with a real model as the coordinator and the same three arms. Threads are scripted, so every arm meets the same replies, rejections, handoffs and silences. Scoring is code on what the host recorded: the tool calls, the final ledger, and what reached the person. `eval/scenarios.test.js` checks the checks with a scripted coordinator. For each scenario, a correct coordinator must pass, and a coordinator that does nothing or the tempting wrong thing must fail.
+New: `host/eval/scenarios.mjs`. Each scenario drives the real host through 2 to 6 wakes, with a real model as the coordinator and the same three arms. Threads are scripted, so every arm meets the same replies, rejections, handoffs and silences. Scoring is code on what the host recorded: the tool calls, the final ledger, and what reached the person. `eval/scenarios.test.js` checks the checks with a scripted coordinator. For each scenario, a correct coordinator must pass, and a coordinator that does nothing or the tempting wrong thing must fail.
 
 The five scenarios:
 - Three tasks where two share a file.
@@ -64,7 +73,7 @@ The five scenarios:
 - Handoffs onto an owned file and a free file.
 - Facts from a reply that later answer a question.
 
-2 runs per arm. Results are in `option-3-sdk-host/eval/results/2026-11-30-scenarios.json`.
+2 runs per arm. Results are in `host/eval/results/2026-11-30-scenarios.json`.
 
 | Model | Plain model | Flow alone | Flow + adapter | Without the style check (plain · Flow · adapter, of 44) | Verdicts |
 | --- | --- | --- | --- | --- | --- |
@@ -85,7 +94,7 @@ What the scenarios show that one wake can't:
 
 ### What the pilot runs found in the eval itself
 
-Two pilot runs came before the numbers above. Their results are in `option-3-sdk-host/eval/results/2026-11-30-scenarios-pilot*.json` and are kept, but are not comparable. The pilots found four flaws in the scenarios, not in the models:
+Two pilot runs came before the numbers above. Their results are in `host/eval/results/2026-11-30-scenarios-pilot*.json` and are kept, but are not comparable. The pilots found four flaws in the scenarios, not in the models:
 
 1. **Opus checks the files on disk.** In pilot 1, a scripted thread said "done" without changing anything. Opus, on every arm, rightly called it a false completion and re-dispatched the work. Scripted threads now make the change their summary claims (`PATCHES` in `scenarios.mjs`).
 2. **The result check fired too late.** It wanted a post after the *last* thread-finished wake. Sonnet reported once both threads were done, so the last wake had nothing new to say. The check now wants a post after any finished thread.
