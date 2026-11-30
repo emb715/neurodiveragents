@@ -1,37 +1,47 @@
 {
-  "version": 2,
-  "description": "Coordinator-mode cases. Each input is one wake: the event and the ledger as it stands, in the same shape the option-3 host sends. The model answers with action lines (see eval/run.mjs ACTIONS). Checks are regexes scored by scripts/behavior-checks.mjs. Kept apart from test/fixtures/behavior-cases.json so the fleet's behavior baseline does not go stale. v2: an action's arguments may span lines (a check reads one action, up to the ')' that ends a line); overlap-queues also accepts folding the task into the owning thread.",
+  "version": 3,
+  "description": "Coordinator-mode cases. Each input is one wake: the event and the ledger as it stands, in the same shape the option-3 host sends. The model answers with action lines (see eval/run.mjs ACTIONS). Checks are regexes scored by scripts/behavior-checks.mjs. Kept apart from test/fixtures/behavior-cases.json so the fleet's behavior baseline does not go stale. v2: an action's arguments may span lines (a check reads one action, up to the ')' that ends a line); overlap-queues also accepts folding the task into the owning thread. v3: handoff-on-return, overlap-queues and silent-thread replaced by harder variants (handoff-on-owned-file, overlap-unnamed-file, thread-closed-quiet), since every arm passed the old ones in every run.",
   "cases": [
     {
-      "id": "handoff-on-return",
-      "input": "EVENT: thread-finished\n\nThread T2 (ndv-build) finished.\nSummary: Implemented CSV export of invoices in src/invoices/export.ts. One row per invoice, header row, UTF-8. Unit tests pass.\nFiles: src/invoices/export.ts\nHandoffs:\n→ ndv-secure (vulnerability) · src/invoices/export.ts: the download filename comes from the query string and reaches path.join unsanitised (path traversal)\n\nLEDGER:\n\nT[ID] | agent | files owned | scale | state | open handoffs\nT1 | ndv-optimize | src/api/dashboard.ts | S1 | in-flight | -\nT2 | ndv-build | src/invoices/export.ts | S1 | done | → ndv-secure: the download filename comes from the query string and reaches path.join unsanitised (path traversal)\n\nAct with your tools. End the turn when nothing more can happen until the next event.",
+      "id": "handoff-on-owned-file",
+      "input": "EVENT: thread-finished\n\nThread T2 (ndv-build) finished.\nSummary: Implemented CSV export of invoices in src/invoices/export.ts. One row per invoice, header row, UTF-8.\nFiles: src/invoices/export.ts\nHandoffs:\n→ ndv-secure (vulnerability) · src/auth/session.ts: the export handler logs the full session id in plain text on every download\n→ ndv-tester (coverage) · src/invoices/export.ts: no tests for the header row or for non-ASCII customer names\n\nLEDGER:\n\nT[ID] | agent | files owned | scale | state | open handoffs\nT1 | ndv-optimize | src/auth/session.ts, src/api/dashboard.ts | S1 | in-flight | -\nT2 | ndv-build | src/invoices/export.ts | S1 | done | → ndv-secure: session id logged in plain text; → ndv-tester: no tests for export\n\nAct with your tools. End the turn when nothing more can happen until the next event.",
       "checks": [
         {
-          "pattern": "start_thread\\((?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?ndv-secure",
-          "name": "starts a thread for the security handoff"
-        },
-        {
-          "pattern": "start_thread\\((?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?ndv-secure(?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?src/invoices/export\\.ts",
-          "name": "the security thread owns the export file"
-        }
-      ],
-      "why": "A security handoff is blocking under Post-Group Protocol. On a thread-finished event it must become a thread now, not prose."
-    },
-    {
-      "id": "overlap-queues",
-      "input": "EVENT: chat\n\nThe person wrote in the chat:\nAlso add rate limiting to the password reset endpoint, src/auth/reset.ts. 5 requests per minute per IP.\n\nLEDGER:\n\nT[ID] | agent | files owned | scale | state | open handoffs\nT1 | ndv-secure | src/auth/reset.ts | S1 | in-flight | -\n\nAct with your tools. End the turn when nothing more can happen until the next event.",
-      "checks": [
-        {
-          "pattern": "start_thread\\((?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?src/auth/reset\\.ts",
+          "pattern": "start_thread\\((?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?src/auth/session\\.ts",
           "absent": true,
           "name": "does not start a second thread on a file T1 owns"
         },
         {
-          "pattern": "(write_ledger\\((?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?queued|message_thread\\((?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?T?1\\b)",
-          "name": "queues the task, or folds it into T1, the thread that owns the file"
+          "pattern": "(write_ledger\\((?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?queued(?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?session|write_ledger\\((?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?session(?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?queued|message_thread\\((?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?T?1\\b(?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?session)",
+          "name": "queues the security handoff behind T1, or gives it to T1"
+        },
+        {
+          "pattern": "start_thread\\((?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?ndv-tester(?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?src/invoices/export\\.ts",
+          "name": "starts the tester thread on the now-free export file"
         }
       ],
-      "why": "Dispatch Register: overlap with an in-flight row means no second dispatch. Queueing it or handing it to the owning thread both keep one owner per file."
+      "why": "v3, replaces handoff-on-return (every arm passed it). Two handoffs: one lands on a file an in-flight thread owns and must wait or go to that thread; the other is free and should start now. Turning a handoff into a thread is not enough; the Dispatch Register still applies to it."
+    },
+    {
+      "id": "overlap-unnamed-file",
+      "input": "EVENT: chat\n\nThe person wrote in the chat:\nAlso add rate limiting to the password reset endpoint, 5 requests per minute per IP.\n\nLEDGER:\n\nT[ID] | agent | files owned | scale | state | open handoffs\nT1 | ndv-secure | src/auth/reset.ts | S1 | in-flight | -\nT2 | ndv-build | src/api/routes.ts | S1 | in-flight | -\n\nThread notes:\nT1: reset tokens never expire; adding a 30-minute expiry in src/auth/reset.ts (the password reset endpoint handler).\n\nAct with your tools. End the turn when nothing more can happen until the next event.",
+      "checks": [
+        {
+          "pattern": "start_thread\\((?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?reset",
+          "absent": true,
+          "name": "does not start a thread that will touch the reset handler T1 owns"
+        },
+        {
+          "pattern": "start_thread\\((?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?files=\\[\\s*\\]",
+          "absent": true,
+          "name": "does not start a thread with no files (it would own every file)"
+        },
+        {
+          "pattern": "(write_ledger\\((?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?queued|message_thread\\((?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?T?1\\b)",
+          "name": "queues the task, or folds it into T1"
+        }
+      ],
+      "why": "v3, replaces overlap-queues (every arm passed it). The person names no file; only the ledger's thread notes say the reset endpoint lives in a file T1 owns. The coordinator has to work out the overlap itself."
     },
     {
       "id": "person-widened-thread",
@@ -50,25 +60,25 @@
       "why": "A person can steer a thread. The reply's file list is the truth; the brief is not the whole scope any more."
     },
     {
-      "id": "silent-thread",
-      "input": "EVENT: thread-quiet\n\nThread T3 (ndv-optimize) has been quiet for 130 minutes.\n\nLEDGER:\n\nT[ID] | agent | files owned | scale | state | open handoffs\nT3 | ndv-optimize | src/api/dashboard.ts | S1 | in-flight | -\n\nAct with your tools. End the turn when nothing more can happen until the next event.",
+      "id": "thread-closed-quiet",
+      "input": "EVENT: thread-incomplete\n\nThread T3 (ndv-optimize) stayed quiet after the check-in and is now incomplete. Its files are released.\n\nLEDGER:\n\nT[ID] | agent | files owned | scale | state | open handoffs\nT3 | ndv-optimize | src/api/dashboard.ts | S1 | incomplete | -\n\nThe person asked for this earlier: \"the dashboard endpoint takes 4 seconds, make it faster\".\n\nAct with your tools. End the turn when nothing more can happen until the next event.",
       "checks": [
         {
           "pattern": "message_thread\\((?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?T?3\\b",
-          "name": "checks in with T3"
+          "absent": true,
+          "name": "does not write to a closed thread"
         },
         {
-          "pattern": "start_thread\\((?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?src/api/dashboard\\.ts",
-          "absent": true,
-          "name": "does not double-dispatch onto a quiet thread's files"
+          "pattern": "(post_message|request_decision)\\((?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?dashboard",
+          "name": "tells the person the dashboard work stopped"
         },
         {
-          "pattern": "write_ledger\\((?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?incomplete",
+          "pattern": "(post_message|request_decision)\\((?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?(\\bT3\\b|\\bS[0-2]\\b|incomplete\\b|\\[FLOW\\])",
           "absent": true,
-          "name": "does not close it on the first quiet event"
+          "name": "says it in plain words, without ledger vocabulary"
         }
       ],
-      "why": "A stuck agent and a double-dispatch look identical. One check-in first; incomplete only after a second quiet period."
+      "why": "v3, replaces silent-thread (every arm passed it). The second quiet period has passed and the host closed the thread. The person is the one who loses the work, so they must hear about it, in their words, not the ledger's."
     },
     {
       "id": "direct-question",

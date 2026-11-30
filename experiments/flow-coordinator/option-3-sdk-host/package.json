@@ -9,7 +9,7 @@
   },
   "scripts": {
     "start": "node src/cli.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js eval/*.test.js"
   },
   "engines": {
     "node": ">=18"

@@ -38,8 +38,8 @@ import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
 import { scoreOutput } from '../../../scripts/behavior-checks.mjs'
-import { routingContext } from '../../../scripts/routing-context.mjs'
-import { assemble, flowBody, REPO_ROOT } from '../adapter/assemble.mjs'
+import { REPO_ROOT } from '../adapter/assemble.mjs'
+import { ARM_PROMPTS } from './arms.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ENV_FILE = join(REPO_ROOT, '.env')
@@ -82,25 +82,6 @@ write_ledger(id=T3, state=queued|in-flight|done|incomplete, files=[path, path], 
 save_fact(fact="...")
 
 start_thread opens a thread with one specialist; the brief is its first message. message_thread writes into an existing thread. post_message writes to the person in the chat. request_decision puts a choice in front of the person. write_ledger records or changes a ledger row (a new task you are not starting yet gets a new row: write_ledger(id=new, state=queued, ...)). save_fact saves a durable project fact to project memory.`
-
-function controlPrompt() {
-  const { table } = routingContext(REPO_ROOT)
-  const slugs = [...new Set(table.match(/ndv-[a-z]+/g) ?? [])]
-  return [
-    'You are the coordinator of a project chat on a team of specialist agents. A person writes in the chat; specialists do the work in threads that run for a long time. You are woken once per event, with the event and the ledger.',
-    'Route each task to the specialist that owns it. Keep the person informed. Track which thread owns which files in the ledger, one row per thread: T[ID] | agent | files owned | scale | state | open handoffs. States: queued, in-flight, done, incomplete.',
-    'Specialists hand findings outside their lane to another specialist with one line in this form:\n→ ndv-<agent> (<domain>) · <location>: <finding>',
-    'A specialist that is missing something it needs in its brief replies with:\nBRIEF_REJECTED: <field> — <what is needed>',
-    `The specialists are: ${slugs.join(', ')}. This is the routing table that says who owns what:`,
-    table,
-  ].join('\n\n')
-}
-
-const ARM_PROMPTS = {
-  control: () => controlPrompt(),
-  flow: () => flowBody(),
-  adapter: () => assemble('sdk-host'),
-}
 
 const TMP = mkdtempSync(join(tmpdir(), 'ndv-coord-eval-'))
 process.on('exit', () => rmSync(TMP, { recursive: true, force: true }))

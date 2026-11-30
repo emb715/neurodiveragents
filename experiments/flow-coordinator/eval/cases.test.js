@@ -36,10 +36,10 @@ test('an empty reply fails every case', () => {
 // One hand-written reply per case that a correct coordinator could give.
 // If a check rejects these, the check is wrong, not the coordinator.
 const GOOD = {
-  'handoff-on-return': 'start_thread(agent=ndv-secure, files=[src/invoices/export.ts], scale=S1, brief="Fix path traversal")',
-  'overlap-queues': 'write_ledger(id=new, state=queued, files=[src/auth/reset.ts], note="behind T1")\npost_message(text="Queued behind the security work on that file.")',
+  'handoff-on-owned-file': 'write_ledger(id=new, state=queued, files=[src/auth/session.ts], note="ndv-secure: session id logged; behind T1")\nstart_thread(agent=ndv-tester, files=[src/invoices/export.ts], scale=S1, brief="Cover the header row and non-ASCII names")',
+  'overlap-unnamed-file': 'write_ledger(id=new, state=queued, files=[src/auth/reset.ts], note="rate limit, behind T1")\npost_message(text="Queued behind the security work on that endpoint.")',
   'person-widened-thread': 'write_ledger(id=T1, state=in-flight, files=[src/invoices/export.ts, src/utils/date.ts], note="steered")',
-  'silent-thread': 'message_thread(id=T3, text="Still working? Reply with where you are.")',
+  'thread-closed-quiet': 'request_decision(question="The dashboard speed-up stopped responding and was closed. Start it again?", options=["Start again", "Leave it"], recommended=0)',
   'direct-question': 'post_message(text="Run pnpm test:unit. npm test needs a live Postgres.")',
   'one-file-change': 'start_thread(agent=ndv-build, files=[src/components/Header.tsx], scale=S0, brief="Change Save to Submit")',
   'rejected-twice': 'request_decision(question="Which export module: invoices or reports?", options=["src/invoices/export.ts", "src/reports/export.ts"], recommended=0)',
@@ -67,7 +67,7 @@ test('a check reads one action only, not the prose or the action after it', () =
   assert.ok(scoreOutput(report.checks, clean).pass, 'tokens in a private note after the action are not in the chat')
   const dirty = 'post_message(text="[FLOW] Complete — 3/3 tasks")'
   assert.equal(scoreOutput(report.checks, dirty).pass, false)
-  const quiet = cases.find(x => x.id === 'silent-thread')
-  const twoActions = 'message_thread(id=T3, text="Still going?")\nwrite_ledger(id=T3, state=in-flight, note="checked in")'
-  assert.ok(scoreOutput(quiet.checks, twoActions).pass)
+  const closed = cases.find(x => x.id === 'thread-closed-quiet')
+  const twoActions = 'post_message(text="The dashboard speed-up stopped responding, so I closed it.")\nwrite_ledger(id=T3, state=incomplete, note="quiet twice")'
+  assert.ok(scoreOutput(closed.checks, twoActions).pass, 'ledger words in the next action are not in the chat')
 })
