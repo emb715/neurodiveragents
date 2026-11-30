@@ -1,5 +1,5 @@
 // Deterministic tests for the option-3 host: a scripted model, no tokens.
-// Run: npm test (inside experiments/flow-coordinator/option-3-sdk-host)
+// Run: pnpm test (inside experiments/flow-coordinator/option-3-sdk-host)
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'

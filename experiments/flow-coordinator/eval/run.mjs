@@ -14,7 +14,7 @@
  *
  * Every arm gets the same ACTIONS block, so the only difference between arms
  * is Flow and the adapter. Scoring is scripts/behavior-checks.mjs: regexes,
- * no model judge. Costs tokens; never part of `npm run validate`.
+ * no model judge. Costs tokens; never part of `pnpm validate`.
  *
  *   node experiments/flow-coordinator/eval/run.mjs                          # Haiku 4.5 + Sonnet 5, 1 run
  *   node experiments/flow-coordinator/eval/run.mjs --models claude-sonnet-5 --runs 3

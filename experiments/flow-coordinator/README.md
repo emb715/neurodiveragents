@@ -1,8 +1,8 @@
 # Experiment: Flow as a project coordinator
 
-Can ndv-flow coordinate a project chat with long-running threads, tools and a person who comes and goes, instead of one blocking terminal session? This folder builds every option side by side so we can see what works before choosing. **Nothing here changes the shipped fleet**: `agents/ndv-flow.md`, `bin/`, `scripts/`, `test/` and the routing table are untouched, and `npm run validate` doesn't look in this folder.
+Can ndv-flow coordinate a project chat with long-running threads, tools and a person who comes and goes, instead of one blocking terminal session? This folder builds every option side by side so we can see what works before choosing. **Nothing here changes the shipped fleet**: `agents/ndv-flow.md`, `bin/`, `scripts/`, `test/` and the routing table are untouched, and `pnpm validate` doesn't look in this folder.
 
-Spec: [Flow as project coordinator: options 2 and 3](https://claude.ai/artifact/Fb3S5W5sgwbQqSgCGxK8Mk). Results so far: [FINDINGS.md](FINDINGS.md).
+Results so far: [FINDINGS.md](FINDINGS.md).
 
 ## What's here
 
@@ -36,8 +36,8 @@ For a claude.ai project, paste the block in `option-2-adapter/project-instructio
 
 ```bash
 cd experiments/flow-coordinator/option-3-sdk-host
-npm install
-npm test                                            # 24 tests, fake model, no tokens
+pnpm install --ignore-workspace                     # its own lockfile, outside the repo's workspace
+pnpm test                                           # 24 tests, fake model, no tokens
 node src/cli.js --repo /path/to/project             # real run: chat in the terminal
 node src/cli.js --repo /path/to/project --quiet     # same, without the progress lines
 node src/cli.js --print-prompt                      # the coordinator's system prompt
