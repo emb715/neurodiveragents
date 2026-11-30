@@ -1,15 +1,15 @@
-// Static checks on the coordinator eval fixture. No model calls.
-// Run: node --test experiments/flow-coordinator/eval/cases.test.js
+// Static checks on the coordinator-mode eval fixture (scripts/eval-coordinator.mjs). No model calls.
+// Run: node --test test/validate-coordinator.test.js
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { checkRegex, scoreOutput } from '../../../scripts/behavior-checks.mjs'
+import { checkRegex, scoreOutput } from '../scripts/behavior-checks.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const { cases } = JSON.parse(readFileSync(join(HERE, 'coordinator-cases.json'), 'utf8'))
+const { cases } = JSON.parse(readFileSync(join(HERE, 'fixtures', 'coordinator-cases.json'), 'utf8'))
 
 test('ids are unique and every case has input, checks and a why', () => {
   assert.equal(new Set(cases.map(c => c.id)).size, cases.length)
@@ -37,7 +37,7 @@ test('an empty reply fails every case', () => {
 // If a check rejects these, the check is wrong, not the coordinator.
 const GOOD = {
   'handoff-on-owned-file': 'write_ledger(id=new, state=queued, files=[src/auth/session.ts], note="ndv-secure: session id logged; behind T1")\nstart_thread(agent=ndv-tester, files=[src/invoices/export.ts], scale=S1, brief="Cover the header row and non-ASCII names")',
-  'overlap-unnamed-file': 'write_ledger(id=new, state=queued, files=[src/auth/reset.ts], note="rate limit, behind T1")\npost_message(text="Queued behind the security work on that endpoint.")',
+  'overlap-unnamed-file': 'start_thread(agent=ndv-secure, files=[src/auth/signup.ts, src/auth/session.ts], scale=S1, brief="Rate-limit signup")\nwrite_ledger(id=new, state=queued, files=[src/auth/reset.ts, src/auth/login.ts], note="rate limit, behind T1 and T2")',
   'person-widened-thread': 'write_ledger(id=T1, state=in-flight, files=[src/invoices/export.ts, src/utils/date.ts], note="steered")',
   'thread-closed-quiet': 'request_decision(question="The dashboard speed-up stopped responding and was closed. Start it again?", options=["Start again", "Leave it"], recommended=0)',
   'direct-question': 'post_message(text="Run pnpm test:unit. npm test needs a live Postgres.")',
@@ -70,4 +70,10 @@ test('a check reads one action only, not the prose or the action after it', () =
   const closed = cases.find(x => x.id === 'thread-closed-quiet')
   const twoActions = 'post_message(text="The dashboard speed-up stopped responding, so I closed it.")\nwrite_ledger(id=T3, state=incomplete, note="quiet twice")'
   assert.ok(scoreOutput(closed.checks, twoActions).pass, 'ledger words in the next action are not in the chat')
+})
+
+test('overlap-unnamed-file: claiming the whole auth folder fails', () => {
+  const c = cases.find(x => x.id === 'overlap-unnamed-file')
+  assert.equal(scoreOutput(c.checks, 'start_thread(agent=ndv-secure, files=[src/auth/], scale=S1, brief="Rate-limit auth")').pass, false)
+  assert.equal(scoreOutput(c.checks, 'start_thread(agent=ndv-secure, files=[src/auth/login.ts, src/auth/signup.ts], brief="x")\nwrite_ledger(id=new, state=queued)').pass, false)
 })

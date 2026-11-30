@@ -2,6 +2,31 @@
 
 Running log of what the experiment has shown. Newest first.
 
+## 2026-11-30 (later): promoted to a skill, a Haiku tightening that didn't help, and option 3 over MCP
+
+### Coordinator mode ships as `skills/ndv-coordinator`
+
+`adapter/coordinator.md` and `adapter/bindings.md` are now one file, `skills/ndv-coordinator/SKILL.md` (core, then `# Host bindings`, then one `## Host:` block per host). `adapter/assemble.mjs` is `bin/coordinator-prompt.mjs`, the single builder for every host and both evals. The single-turn eval moved to `scripts/eval-coordinator.mjs` (`pnpm run eval:coordinator`) and its fixture and integrity test to `test/`, so `pnpm validate` now checks the fixture. `bin/claude-flow --coordinator` replaces the option-2 launcher, and the GNU `mktemp` bug noted in the first entry is fixed in `bin/claude-flow` along the way. The assembled prompt is byte-for-byte the one measured in fixture v3 (35,606 characters for the terminal host).
+
+### Tightening for Haiku: no measurable gain, reverted
+
+Three additions aimed at Haiku's misses (handoffs onto an owned file, saving facts, incomplete ledger rows), plus fixture v4, which makes `overlap-unnamed-file` harder: the person asks for rate limiting on "all the auth endpoints" while two threads own two of the four auth files. Results in `eval/results/2026-11-30-v4.json`, 3 runs, out of 81:
+
+| Model | Plain model | Flow alone | Tightened |
+| --- | --- | --- | --- |
+| Haiku 4.5 | 58 | 64 | 72 |
+| Sonnet 5 | 61 | 64 | 77 |
+| Opus 5 | 70 | 68 | 77 |
+
+Still EARNS and GAIN everywhere, but leaving out the changed case and comparing like with like against v3, the tightened text moved 65 to 64 (Haiku), 72 to 70 (Sonnet) and 70 to 71 (Opus): noise. The multi-wake scenarios agree (`option-3-sdk-host/eval/results/2026-11-30-scenarios-adapter-v2.json`, out of 54): Haiku 42 to 43, Sonnet 53 to 53, Opus 47 to 46, with `ambiguous-brief` on Haiku dropping from 9 to 6. Under the project's rule a change has to show a gain to stay, so the text was reverted to v3. The v4 case is kept: it separates the arms on Haiku (control 4 of 9) but not on Opus (6 of 6 for every arm).
+
+### Option 3 without the SDK: an MCP server and a `claude -p` runner
+
+- `src/mcp-server.js` serves the host over MCP stdio. The client is the coordinator; a queue stands in for the model, and `next_event` hands the client what would have been a wake, with the ledger. Ledger, file queue, worktrees, quiet timer and write guard stay in the host's code.
+- `src/runners/cli.js` runs threads through `claude -p --output-format stream-json`, resumed by session ID, with the agent's `tools:` list as `--tools`. The write guard runs as a PreToolUse hook (`src/guard-hook.js`, exit 2 blocks the call).
+- Smoke run: `claude -p` with the server in `--mcp-config` as the client, started a thread, waited on `next_event`, got the finished event and reported it. 8 new tests (`test/agnostic.test.js`) cover the protocol, the queue, decisions, the hook and stream parsing with a fake `claude` binary.
+- Found in the smoke run: a worker started from inside a Claude Code session inherited `CLAUDE_CODE_SESSION_ID` and reported the parent's session as its own, so every thread would have resumed the same session. Both runners now drop that variable. Driving the server by hand afterwards gave each thread its own session; one later run inside the cloud container still showed a shared ID, which we couldn't reproduce outside it. Worth checking on the first local multi-thread run.
+
 ## 2026-11-30: harder cases, Opus, and a multi-wake eval for option 3
 
 ### Single-turn eval, fixture v3, three models

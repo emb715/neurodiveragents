@@ -17,6 +17,7 @@ import { query, createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk'
 import { z } from 'zod'
 import { workerPermission } from '../guard.js'
 import { toolCalls } from '../progress.js'
+import { childEnv } from './cli.js'
 
 const READ_ONLY = ['Read', 'Glob', 'Grep']
 
@@ -92,6 +93,7 @@ export class SdkRunner {
         canUseTool: async (name, input) => workerPermission(name, input, { cwd, tools }),
         settingSources: ['project'],
         abortController,
+        env: childEnv(), // each thread its own session, even when started from inside Claude Code
         ...(this.workerModel ? { model: this.workerModel } : {}),
         ...(this.maxTurns ? { maxTurns: this.maxTurns } : {}),
       },

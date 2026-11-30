@@ -2,11 +2,11 @@
 /**
  * scenarios.mjs: the multi-wake eval for option 3.
  *
- * The single-turn eval (../../eval/run.mjs) scores one wake in isolation. This
+ * The single-turn eval (scripts/eval-coordinator.mjs) scores one wake in isolation. This
  * one runs the real host through several wakes, with a real model as the
  * coordinator, and scores what the host recorded: the tool calls, the ledger,
  * what reached the person. The variable is the coordinator's system prompt
- * (control, flow, adapter: ../../eval/arms.mjs). Workers are scripted, so
+ * (control, flow, adapter: scripts/coordinator-arms.mjs). Workers are scripted, so
  * every arm meets exactly the same threads: the same replies, rejections,
  * handoffs and silences. No model judge; every check is code in this file.
  *
@@ -28,8 +28,8 @@ import { tmpdir } from 'node:os'
 import { Host } from '../src/host.js'
 import { SdkRunner } from '../src/runners/sdk.js'
 import { ScriptedRunner } from '../src/runners/scripted.js'
-import { ARM_PROMPTS } from '../../eval/arms.mjs'
-import { REPO_ROOT } from '../../adapter/assemble.mjs'
+import { ARM_PROMPTS } from '../../../../scripts/coordinator-arms.mjs'
+import { REPO_ROOT } from '../../../../bin/coordinator-prompt.mjs'
 
 try { process.loadEnvFile?.(join(REPO_ROOT, '.env')) } catch { /* no .env */ }
 

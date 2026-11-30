@@ -23,7 +23,7 @@ import { readReply, threadFooter } from './protocol.js'
 import * as P from './prompts.js'
 import { createWorktree } from './worktree.js'
 import { relativize, relativeFiles } from './guard.js'
-import { REPO_ROOT } from '../../adapter/assemble.mjs'
+import { REPO_ROOT } from '../../../../bin/coordinator-prompt.mjs'
 import { describeTool } from './progress.js'
 
 // Host-neutral tool specs. runners/sdk.js turns them into MCP tools; the

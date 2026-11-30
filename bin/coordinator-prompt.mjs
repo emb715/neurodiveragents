@@ -1,24 +1,25 @@
 #!/usr/bin/env node
 /**
- * assemble.mjs: build the coordinator system prompt for one host.
+ * coordinator-prompt.mjs: build the coordinator system prompt for one host.
  *
  *   Flow's body (agents/ndv-flow.md, frontmatter stripped, read live and never edited)
- * + adapter/coordinator.md
- * + the one host block from adapter/bindings.md
+ * + coordinator mode (skills/ndv-coordinator/SKILL.md, up to "# Host bindings")
+ * + the one host block for this host (the "## Host:" sections after it)
  *
- * Every option loads the prompt through this file, so the three can't drift:
- * the option-2 launcher, the option-3 host and the eval runner all call it.
+ * Everything that runs Flow as a coordinator loads the prompt through this
+ * file, so they can't drift: `claude-flow --coordinator` (through --print),
+ * the option-3 host in experiments/flow-coordinator, and the evals.
  *
- *   node assemble.mjs terminal        # print the prompt for a host
- *   node assemble.mjs --list          # list the hosts bindings.md defines
+ *   node bin/coordinator-prompt.mjs terminal     # print the prompt for a host
+ *   node bin/coordinator-prompt.mjs --list       # list the hosts the skill binds
  */
 
 import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const ADAPTER_DIR = dirname(fileURLToPath(import.meta.url))
-export const REPO_ROOT = join(ADAPTER_DIR, '..', '..', '..')
+export const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+export const SKILL_FILE = join(REPO_ROOT, 'skills', 'ndv-coordinator', 'SKILL.md')
 
 // Same rule as bin/claude-flow: drop only the first frontmatter block.
 export function stripFrontmatter(text) {
@@ -29,18 +30,23 @@ export function flowBody(agentsDir = join(REPO_ROOT, 'agents')) {
   return stripFrontmatter(readFileSync(join(agentsDir, 'ndv-flow.md'), 'utf8'))
 }
 
-export function adapterBody() {
-  return readFileSync(join(ADAPTER_DIR, 'coordinator.md'), 'utf8').trim()
+function skillParts() {
+  const body = stripFrontmatter(readFileSync(SKILL_FILE, 'utf8'))
+  const at = body.search(/^# Host bindings$/m)
+  if (at === -1) throw new Error(`${SKILL_FILE} has no "# Host bindings" section`)
+  return { core: body.slice(0, at).trim(), bindings: body.slice(at) }
 }
 
-// Host blocks are "## Host: <label> (`<id>`...)" headings; the id is the
-// first backticked word, or the label when there is none.
+// Coordinator mode without any host block.
+export function adapterBody() {
+  return skillParts().core
+}
+
+// Host blocks are "## Host: <label> (...)" headings.
 export function hostBlocks() {
-  const text = readFileSync(join(ADAPTER_DIR, 'bindings.md'), 'utf8')
-  const parts = text.split(/^(?=## Host: )/m).slice(1)
+  const parts = skillParts().bindings.split(/^(?=## Host: )/m).slice(1)
   return Object.fromEntries(parts.map(p => {
-    const heading = p.split('\n')[0]
-    const label = heading.replace('## Host: ', '').split(' (')[0].trim()
+    const label = p.split('\n')[0].replace('## Host: ', '').split(' (')[0].trim()
     return [hostId(label), p.trim()]
   }))
 }
@@ -49,6 +55,7 @@ function hostId(label) {
   if (label.startsWith('terminal')) return 'terminal'
   if (label.startsWith('claude.ai')) return 'claude-ai'
   if (label.startsWith('ndv-coordinator')) return 'sdk-host'
+  if (label.startsWith('MCP client')) return 'mcp'
   return label.toLowerCase().replace(/[^a-z0-9]+/g, '-')
 }
 
@@ -58,8 +65,7 @@ export function assemble(host, { agentsDir } = {}) {
   return [flowBody(agentsDir), adapterBody(), blocks[host]].join('\n\n')
 }
 
-// The adapter alone, with its host block: what option 2 pastes into a host
-// that already carries Flow some other way.
+// Coordinator mode with its host block, for a host that already carries Flow.
 export function adapterOnly(host) {
   return [adapterBody(), hostBlocks()[host]].join('\n\n')
 }

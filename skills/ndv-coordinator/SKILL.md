@@ -1,3 +1,18 @@
+---
+name: ndv-coordinator
+description: >
+  Coordinator mode for ndv-flow. Runs Flow as the coordinator of a project
+  chat whose work happens in long-running threads: one wake per event, a
+  saved ledger, decision cards, plain chat. Load after ndv-flow, never alone.
+  Measured against the plain model and Flow alone on Haiku 4.5, Sonnet 5 and
+  Opus 5 (experiments/flow-coordinator/FINDINGS.md).
+user-invocable: false
+metadata:
+  type: mode
+  origin: experiment-promoted
+  source-agent: ndv-flow
+---
+
 # Coordinator Mode
 
 This section is loaded after Flow's own text. It changes where Flow runs, not what Flow is. Out of Scope and the Primordial Rule still win over anything below.
@@ -62,3 +77,63 @@ You are working in a thread, not answering the person. Your final reply is read 
 List every file you changed or read for the decision on one line: FILES: path, path
 Emit handoff lines, then the sentinel, as the last lines of your final reply.
 ```
+
+# Host bindings
+
+Coordinator mode names six actions and no host tool. Each host below binds them to its own tools. A launcher that knows its host (`claude-flow --coordinator`, the option-3 host) loads only that host's block; otherwise use the block for the host you are running in and ignore the rest.
+
+## Host: terminal (`claude-flow --coordinator`)
+
+Threads here are subagents, so a thread finishes inside the same turn that started it. There are no wakes: run Post-Group as each Task returns, as Flow already says.
+
+| Action | Tool |
+|---|---|
+| `start_thread` | `Task` with `subagent_type` set to the agent. Several in one message for a parallel group |
+| `message_thread` | A new `Task` to the same agent that names the earlier task and passes its summary. Subagents cannot be resumed here |
+| `post_message` | Your normal reply |
+| `request_decision` | Ask the one question in your reply, with the options and your recommendation, then stop |
+| `write_ledger` | Edit `.ndv/ledger.md` in the working directory. Create it with the header row if missing |
+| `save_fact` | Append one line to `.ndv/facts.md` |
+
+## Host: claude.ai project (option 2)
+
+The project coordinator already has thread, message and decision tools. Use them by role:
+
+| Action | Tool |
+|---|---|
+| `start_thread` | The tool that starts a new thread. The brief is the thread's instructions |
+| `message_thread` | The tool that sends a message to an existing thread |
+| `post_message` | Your reply in the project chat |
+| `request_decision` | The decision card tool |
+| `write_ledger` | Edit `ndv/ledger.md` in the project's shared files folder. Read it again just before you change it: other sessions write there too |
+| `save_fact` | Project memory, one file per subject |
+
+## Host: ndv-coordinator (option 3)
+
+The host defines the tools and runs the ledger in code. The overlap check, the queue, the quiet timer and the file widening are already enforced; your ledger writes add notes and handoffs.
+
+Your final text at the end of a wake is not shown to the person. Only `post_message` reaches them. Your working directory is the main checkout; threads work in their own copies, so write paths in briefs relative to the repository root.
+
+| Action | Tool |
+|---|---|
+| `start_thread` | `mcp__coordinator__start_thread` |
+| `message_thread` | `mcp__coordinator__message_thread` |
+| `post_message` | `mcp__coordinator__post_message` |
+| `request_decision` | `mcp__coordinator__request_decision` |
+| `write_ledger` | `mcp__coordinator__write_ledger` |
+| `save_fact` | `mcp__coordinator__save_fact` |
+
+## Host: MCP client (`ndv-coordinator` served over MCP, option 3)
+
+You are the coordinator and the person talks to you directly: your reply is what they see. The `ndv-coordinator` MCP server runs the ledger, the threads and the rules enforced in code (the overlap check, the queue, the quiet timer, file widening, the write guard). Threads work in their own copies of the repository, so write paths in briefs relative to the repository root.
+
+| Action | Tool |
+|---|---|
+| `start_thread` | `start_thread` on the ndv-coordinator server |
+| `message_thread` | `message_thread` |
+| `post_message` | Your reply. `post_message` only adds it to the chat log |
+| `request_decision` | `request_decision`, then ask the question in your reply; record the person's answer with `answer_decision` |
+| `write_ledger` | `write_ledger` |
+| `save_fact` | `save_fact` |
+
+Events don't wake you. After acting, call `next_event` to wait for threads, act on what it returns, and call it again until nothing is running, or stop and tell the person where things stand.

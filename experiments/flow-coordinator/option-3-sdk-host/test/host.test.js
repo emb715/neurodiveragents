@@ -13,7 +13,7 @@ import { readReply, parseHandoffs, parseFiles } from '../src/protocol.js'
 import { agentTools, DEFAULT_AGENTS_DIR } from '../src/prompts.js'
 import { createWorktree } from '../src/worktree.js'
 import { describeTool } from '../src/progress.js'
-import { hostBlocks, adapterBody } from '../../adapter/assemble.mjs'
+import { hostBlocks, adapterBody } from '../../../../bin/coordinator-prompt.mjs'
 
 const HOUR = 3_600_000
 const done = (id, body = 'Did the work.', extra = '') => `${body}\nFILES: src/a.ts\n${extra}\nTASK_${id}_COMPLETE`

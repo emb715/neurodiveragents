@@ -16,11 +16,15 @@
  *   --quiet-minutes <n>    minutes before a check-in (default 120)
  *   --no-worktrees         run every thread in --repo itself
  *   --quiet                hide the progress lines (tool calls, heartbeats)
+ *   --workers sdk|cli      run threads through the Agent SDK (default) or `claude -p`
+ *
+ * To make any MCP client the coordinator instead, see src/mcp-server.js.
  */
 
 import { resolve, join } from 'node:path'
 import { Host } from './host.js'
 import { SdkRunner } from './runners/sdk.js'
+import { CliRunner } from './runners/cli.js'
 import { terminalSurface, attachTerminal } from './surfaces/terminal.js'
 import { coordinatorSystemPrompt, DEFAULT_AGENTS_DIR } from './prompts.js'
 
@@ -36,11 +40,19 @@ if (process.argv.includes('--print-prompt')) {
 }
 
 const repo = resolve(arg('repo', process.cwd()))
+
+// The coordinator always runs through the SDK here; --workers picks how threads run.
+function runnerFor(workers) {
+  const sdk = new SdkRunner({ coordinatorModel: arg('coordinator-model'), workerModel: arg('worker-model'), cwd: repo })
+  if (workers !== 'cli') return sdk
+  const cli = new CliRunner({ workerModel: arg('worker-model') })
+  return { coordinator: a => sdk.coordinator(a), worker: a => cli.worker(a) }
+}
 const host = new Host({
   storeDir: resolve(arg('store', join(repo, '.ndv', 'coordinator'))),
   repoRoot: repo,
   agentsDir,
-  runner: new SdkRunner({ coordinatorModel: arg('coordinator-model'), workerModel: arg('worker-model'), cwd: repo }),
+  runner: runnerFor(arg('workers', 'sdk')),
   surface: terminalSurface({ quiet: process.argv.includes('--quiet') }),
   maxThreads: Number(arg('max-threads', '4')),
   quietMs: Number(arg('quiet-minutes', '120')) * 60_000,

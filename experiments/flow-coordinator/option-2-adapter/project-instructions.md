@@ -1,20 +1,19 @@
 # Paste-in: claude.ai project instructions
 
-The project coordinator's own system prompt can't be replaced, so this is the lever. Copy the block between the lines into the project's instructions (Project settings). It points at the repo files instead of copying them, so an edit to Flow or the adapter reaches the coordinator without re-pasting.
+The project coordinator's own system prompt can't be replaced, so this is the lever. Copy the block between the lines into the project's instructions (Project settings). It points at the repo files instead of copying them, so an edit to Flow or coordinator mode reaches the coordinator without re-pasting.
 
 To roll back, delete the block. Nothing else changes.
 
 ---
 
-## Coordinator mode (experiment)
+## Coordinator mode
 
 When the person hands over work that needs more than one thread, or asks for something that spans several specialist domains, coordinate it the way ndv-flow does.
 
-Before you plan, read these three files from the neurodiveragents repository, in order, and follow them as your coordination protocol:
+Before you plan, read these two files from the neurodiveragents repository, in order, and follow them as your coordination protocol:
 
 1. `agents/ndv-flow.md`: decomposition, scale (S0 to S2), routing, parallel safety, briefs, post-group handling.
-2. `experiments/flow-coordinator/adapter/coordinator.md`: how Flow's steps map onto threads, the chat and decision cards.
-3. The "Host: claude.ai project" block of `experiments/flow-coordinator/adapter/bindings.md`: which of your tools does each action.
+2. `skills/ndv-coordinator/SKILL.md`, up to `# Host bindings`: how Flow's steps map onto threads, the chat and decision cards. Then its "Host: claude.ai project" block: which of your tools does each action. Skip the other host blocks.
 
 Where these files disagree with your own system prompt about how to talk to the person, your system prompt wins. Where they describe how to split, route and track work, they win.
 

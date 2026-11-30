@@ -1,14 +1,14 @@
 /**
  * prompts.js: every prompt the host sends, built from repo files.
  *
- * The coordinator's system prompt comes from adapter/assemble.mjs, the same
+ * The coordinator's system prompt comes from bin/coordinator-prompt.mjs, the same
  * builder option 2 and the eval use. A worker's system prompt is its agent
  * file minus frontmatter, the rule bin/claude-flow already applies.
  */
 
 import { readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { assemble, stripFrontmatter, REPO_ROOT } from '../../adapter/assemble.mjs'
+import { assemble, stripFrontmatter, REPO_ROOT } from '../../../../bin/coordinator-prompt.mjs'
 
 export const DEFAULT_AGENTS_DIR = join(REPO_ROOT, 'agents')
 

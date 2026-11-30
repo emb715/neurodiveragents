@@ -9,12 +9,12 @@
  *   adapter  Flow plus adapter/coordinator.md plus the sdk-host binding
  *            (options 2 and 3 load exactly this text)
  *
- * Shared by eval/run.mjs (one wake, action lines) and
- * option-3-sdk-host/eval/scenarios.mjs (several wakes, real host tools).
+ * Shared by scripts/eval-coordinator.mjs (one wake, action lines) and
+ * experiments/flow-coordinator/option-3-sdk-host/eval/scenarios.mjs (several wakes, real host tools).
  */
 
-import { routingContext } from '../../../scripts/routing-context.mjs'
-import { assemble, flowBody, REPO_ROOT } from '../adapter/assemble.mjs'
+import { routingContext } from './routing-context.mjs'
+import { assemble, flowBody, REPO_ROOT } from '../bin/coordinator-prompt.mjs'
 
 export function controlPrompt() {
   const { table } = routingContext(REPO_ROOT)

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * run.mjs: does coordinator mode beat a plain model, and does it beat Flow alone?
+ * eval-coordinator.mjs: does coordinator mode (skills/ndv-coordinator) beat a plain model, and does it beat Flow alone?
  *
  * Three arms, the same cases, the same model:
  *
@@ -16,12 +16,12 @@
  * is Flow and the adapter. Scoring is scripts/behavior-checks.mjs: regexes,
  * no model judge. Costs tokens; never part of `pnpm validate`.
  *
- *   node experiments/flow-coordinator/eval/run.mjs                          # Haiku 4.5 + Sonnet 5, 1 run
- *   node experiments/flow-coordinator/eval/run.mjs --models claude-sonnet-5 --runs 3
- *   node experiments/flow-coordinator/eval/run.mjs --case direct-question --arms adapter
- *   node experiments/flow-coordinator/eval/run.mjs --print adapter           # show an arm's system prompt
- *   node experiments/flow-coordinator/eval/run.mjs --dry                     # build every prompt, call nothing
- *   node experiments/flow-coordinator/eval/run.mjs --rescore a.json,b.json   # re-score saved outputs with the current checks, merged; no calls
+ *   node scripts/eval-coordinator.mjs                          # Haiku 4.5 + Sonnet 5, 1 run
+ *   node scripts/eval-coordinator.mjs --models claude-sonnet-5 --runs 3
+ *   node scripts/eval-coordinator.mjs --case direct-question --arms adapter
+ *   node scripts/eval-coordinator.mjs --print adapter           # show an arm's system prompt
+ *   node scripts/eval-coordinator.mjs --dry                     # build every prompt, call nothing
+ *   node scripts/eval-coordinator.mjs --rescore a.json,b.json   # re-score saved outputs with the current checks, merged; no calls
  *
  * Flags: --models a,b · --arms control,flow,adapter · --runs n · --case id,id ·
  *        --provider claude|anthropic|ollama · --concurrency n · --out path
@@ -37,11 +37,11 @@ import { join, dirname } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
-import { scoreOutput } from '../../../scripts/behavior-checks.mjs'
-import { REPO_ROOT } from '../adapter/assemble.mjs'
-import { ARM_PROMPTS } from './arms.mjs'
+import { scoreOutput } from './behavior-checks.mjs'
+import { REPO_ROOT } from '../bin/coordinator-prompt.mjs'
+import { ARM_PROMPTS } from './coordinator-arms.mjs'
 
-const HERE = dirname(fileURLToPath(import.meta.url))
+
 const ENV_FILE = join(REPO_ROOT, '.env')
 try { process.loadEnvFile?.(ENV_FILE) } catch { /* no .env */ }
 
@@ -64,7 +64,7 @@ const ONLY = arg('case', null)?.split(',')
 const OUT = arg('out', null)
 const DRY = process.argv.includes('--dry')
 
-const fixture = JSON.parse(readFileSync(join(HERE, 'coordinator-cases.json'), 'utf8'))
+const fixture = JSON.parse(readFileSync(join(REPO_ROOT, 'test', 'fixtures', 'coordinator-cases.json'), 'utf8'))
 const cases = ONLY ? fixture.cases.filter(c => ONLY.includes(c.id)) : fixture.cases
 if (!cases.length) { console.error('No cases selected.'); process.exit(1) }
 

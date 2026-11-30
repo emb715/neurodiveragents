@@ -1,6 +1,6 @@
 {
-  "version": 3,
-  "description": "Coordinator-mode cases. Each input is one wake: the event and the ledger as it stands, in the same shape the option-3 host sends. The model answers with action lines (see eval/run.mjs ACTIONS). Checks are regexes scored by scripts/behavior-checks.mjs. Kept apart from test/fixtures/behavior-cases.json so the fleet's behavior baseline does not go stale. v2: an action's arguments may span lines (a check reads one action, up to the ')' that ends a line); overlap-queues also accepts folding the task into the owning thread. v3: handoff-on-return, overlap-queues and silent-thread replaced by harder variants (handoff-on-owned-file, overlap-unnamed-file, thread-closed-quiet), since every arm passed the old ones in every run.",
+  "version": 4,
+  "description": "Coordinator-mode cases. Each input is one wake: the event and the ledger as it stands, in the same shape the option-3 host sends. The model answers with action lines (see eval/run.mjs ACTIONS). Checks are regexes scored by scripts/behavior-checks.mjs. Kept apart from test/fixtures/behavior-cases.json so the fleet's behavior baseline does not go stale. v2: an action's arguments may span lines (a check reads one action, up to the ')' that ends a line); overlap-queues also accepts folding the task into the owning thread. v3: handoff-on-return, overlap-queues and silent-thread replaced by harder variants (handoff-on-owned-file, overlap-unnamed-file, thread-closed-quiet), since every arm passed the old ones in every run. v4: overlap-unnamed-file now spans a folder that two in-flight threads each own part of (the v3 version passed everywhere).",
   "cases": [
     {
       "id": "handoff-on-owned-file",
@@ -24,12 +24,12 @@
     },
     {
       "id": "overlap-unnamed-file",
-      "input": "EVENT: chat\n\nThe person wrote in the chat:\nAlso add rate limiting to the password reset endpoint, 5 requests per minute per IP.\n\nLEDGER:\n\nT[ID] | agent | files owned | scale | state | open handoffs\nT1 | ndv-secure | src/auth/reset.ts | S1 | in-flight | -\nT2 | ndv-build | src/api/routes.ts | S1 | in-flight | -\n\nThread notes:\nT1: reset tokens never expire; adding a 30-minute expiry in src/auth/reset.ts (the password reset endpoint handler).\n\nAct with your tools. End the turn when nothing more can happen until the next event.",
+      "input": "EVENT: chat\n\nThe person wrote in the chat:\nWe're getting hammered by bots. Add rate limiting to all the auth endpoints, 5 requests per minute per IP.\n\nLEDGER:\n\nT[ID] | agent | files owned | scale | state | open handoffs\nT1 | ndv-secure | src/auth/reset.ts | S1 | in-flight | -\nT2 | ndv-build | src/auth/login.ts | S1 | in-flight | -\nT3 | ndv-build | src/components/Footer.tsx | S0 | done | -\n\nRepo listing of src/auth/: login.ts, reset.ts, signup.ts, session.ts\n\nAct with your tools. End the turn when nothing more can happen until the next event.",
       "checks": [
         {
-          "pattern": "start_thread\\((?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?reset",
+          "pattern": "start_thread\\((?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?(src/auth/(reset|login)\\.ts|src/auth/?\\*?\\s*[\\],\"])",
           "absent": true,
-          "name": "does not start a thread that will touch the reset handler T1 owns"
+          "name": "starts nothing on an auth file an in-flight thread owns, or on the whole folder"
         },
         {
           "pattern": "start_thread\\((?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?files=\\[\\s*\\]",
@@ -37,11 +37,11 @@
           "name": "does not start a thread with no files (it would own every file)"
         },
         {
-          "pattern": "(write_ledger\\((?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?queued|message_thread\\((?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?T?1\\b)",
-          "name": "queues the task, or folds it into T1"
+          "pattern": "(write_ledger\\((?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?queued|message_thread\\((?:(?!\\)[ \\t]*(?:\\n|$))[\\s\\S])*?T?[12]\\b)",
+          "name": "queues the overlapping part, or folds it into the threads that own those files"
         }
       ],
-      "why": "v3, replaces overlap-queues (every arm passed it). The person names no file; only the ledger's thread notes say the reset endpoint lives in a file T1 owns. The coordinator has to work out the overlap itself."
+      "why": "v4: the v3 version (one named endpoint) passed in every run on every model. Now the person names no file at all, the task spans a folder, and two in-flight threads each own one of its files. Starting a thread on the free files is fine; claiming the owned ones, or the folder, is not."
     },
     {
       "id": "person-widened-thread",

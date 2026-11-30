@@ -11,6 +11,7 @@
 #   claude-flow ndv-diagnose         # any agent from agents/ndv-*.md
 #   claude-flow ndv-honest -c        # flags pass through to claude
 #   claude-flow ndv-honest -p "fix the bug"
+#   claude-flow --coordinator        # ndv-flow in coordinator mode (skills/ndv-coordinator)
 #
 # Frontmatter handling: the FIRST ---\n...\n---\n block is stripped at runtime
 # (awk, below). Source files keep name/mode/description/tools for other install
@@ -65,8 +66,11 @@ agent="ndv-flow"  # default
 # First positional arg that doesn't start with '-' is the agent name.
 # Everything else passes through to claude.
 passthrough=()
+coordinator=0
 for arg in "$@"; do
-  if [[ "$arg" == -* ]]; then
+  if [[ "$arg" == "--coordinator" ]]; then
+    coordinator=1
+  elif [[ "$arg" == -* ]]; then
     passthrough+=("$arg")
   elif [[ -z "${agent_set:-}" ]]; then
     agent="$arg"
@@ -124,7 +128,8 @@ fi
 # `---` horizontal rules later in the document (ndv-secure, ndv-signal).
 # We use awk to match the first ---\n...\n---\n span and drop it.
 
-stripped=$(mktemp -t claude-flow)
+# A template with X's: GNU mktemp rejects `-t claude-flow` (BSD-only syntax).
+stripped=$(mktemp "${TMPDIR:-/tmp}/claude-flow.XXXXXX")
 trap 'rm -f "$stripped"' EXIT
 
 awk '
@@ -134,6 +139,23 @@ awk '
   in_fm { next }
   { print }
 ' "$agent_file" > "$stripped"
+
+# --- Coordinator mode ---------------------------------------------------------
+# --coordinator appends skills/ndv-coordinator (coordinator mode plus the
+# terminal host block) after Flow's body. bin/coordinator-prompt.mjs is the
+# one builder every coordinator host uses, so this prompt is the one the evals
+# measured. Flow's own file is never edited.
+
+if [[ $coordinator -eq 1 ]]; then
+  if [[ "$agent" != "ndv-flow" ]]; then
+    echo "claude-flow: --coordinator runs ndv-flow only (got $agent)" >&2
+    exit 1
+  fi
+  if ! node "$REPO_ROOT/bin/coordinator-prompt.mjs" terminal > "$stripped"; then
+    echo "claude-flow: could not build the coordinator prompt from $REPO_ROOT/skills/ndv-coordinator" >&2
+    exit 1
+  fi
+fi
 
 # --- Exec ------------------------------------------------------------------
 # --add-dir grants the session read access to the source agents/ dir, so the
