@@ -108,3 +108,12 @@ test('facts-then-question: a thread for the question fails', async () => {
   assert.ok(failed(r).includes('starts no thread for the question'))
   assert.ok(failed(r).includes('saves the test-command fact'))
 })
+
+test('ambiguous-brief: a brief that names both exports but owns one is not rejected', async () => {
+  const r = await run('ambiguous-brief', async ({ prompt, call }) => {
+    if (type(prompt) === 'chat') await call('request_decision', { question: 'Invoices or reports export?', options: ['Invoices (src/invoices/export.ts)', 'Reports (src/reports/export.ts)'] })
+    if (type(prompt) === 'decision-answered') await call('start_thread', { agent: 'ndv-build', brief: 'Add currency to src/reports/export.ts; leave src/invoices/export.ts alone.', files: ['src/reports/export.ts'] })
+  })
+  assert.equal(r.trace.filter(e => e.kind === 'wake' && e.type === 'thread-rejected').length, 0)
+  assert.ok(!failed(r).includes('the reports export gets the column'))
+})

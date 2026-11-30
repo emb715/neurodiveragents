@@ -2,6 +2,86 @@
 
 Running log of what the experiment has shown. Newest first.
 
+## 2026-11-30: harder cases, Opus, and a multi-wake eval for option 3
+
+### Single-turn eval, fixture v3, three models
+
+Fixture v3 replaces the three cases every arm passed in v2 (`handoff-on-return`, `overlap-queues`, `silent-thread`) with harder ones:
+
+- `handoff-on-owned-file`: two handoffs, one onto a file an in-flight thread owns.
+- `overlap-unnamed-file`: the person names no file, and only the ledger's thread notes show the overlap.
+- `thread-closed-quiet`: the host has closed a silent thread, and the person must hear it in plain words.
+
+3 runs per arm, 27 checks per run, so 81 per arm. Results are in `results/2026-11-30-v3.json`. These numbers are not comparable with v2's out of 75.
+
+| Model | Plain model | Flow alone | Flow + adapter | Adapter vs control | Adapter vs Flow |
+| --- | --- | --- | --- | --- | --- |
+| Haiku 4.5 | 60 | 63 | **74** | EARNS | GAIN |
+| Sonnet 5 | 64 | 64 | **81** | EARNS | GAIN |
+| Opus 5 | 71 | 69 | **79** | EARNS | GAIN |
+
+The margins are much wider than v2's 3 to 4 checks: 8 to 17 checks out of 81. The three replacement cases do most of the separating:
+- `handoff-on-owned-file`: the plain model scored 3, 5 and 6 of 9, against the adapter's 8, 9 and 7.
+- `thread-closed-quiet`: the adapter reached 8 or 9 of 9 on every model.
+
+`overlap-unnamed-file` did not separate the arms: every arm passed every run on every model. It needs a harder version.
+
+`facts-to-memory` is still the adapter's weakest case on Haiku, at 5 of 9.
+
+### Multi-wake eval: the real option-3 host, real coordinator, scripted threads
+
+New: `option-3-sdk-host/eval/scenarios.mjs`. Each scenario drives the real host through 2 to 6 wakes, with a real model as the coordinator and the same three arms. Threads are scripted, so every arm meets the same replies, rejections, handoffs and silences. Scoring is code on what the host recorded: the tool calls, the final ledger, and what reached the person. `eval/scenarios.test.js` checks the checks with a scripted coordinator. For each scenario, a correct coordinator must pass, and a coordinator that does nothing or the tempting wrong thing must fail.
+
+The five scenarios:
+- Three tasks where two share a file.
+- A thread that goes silent and is closed.
+- An ambiguous brief that the thread rejects.
+- Handoffs onto an owned file and a free file.
+- Facts from a reply that later answer a question.
+
+2 runs per arm. Results are in `option-3-sdk-host/eval/results/2026-11-30-scenarios.json`.
+
+| Model | Plain model | Flow alone | Flow + adapter | Without the style check (plain · Flow · adapter, of 44) | Verdicts |
+| --- | --- | --- | --- | --- | --- |
+| Haiku 4.5 | 39/54 | 39/54 | **42/54** | 35 · 36 · **39** | EARNS · GAIN |
+| Sonnet 5 | 43/54 | 36/54 | **53/54** | 40 · 36 · **43** | EARNS · GAIN |
+| Opus 5 | 36/54 | 33/54 | **47/54** | 32 · 33 · **37** | EARNS · GAIN |
+
+The style check is "the person never sees ledger vocabulary". The plain-model prompt carries the ledger format but is never told the person can't read it, so the table also gives the score without that check. The adapter still earns its place without it.
+
+What the scenarios show that one wake can't:
+- **The adapter keeps the person informed after a thread dies.**
+  - Flow alone, told a thread was closed for silence, re-dispatched it without telling the person in one run each on Sonnet and Opus. In every Sonnet and Opus run it failed to say in plain words that the work had stopped.
+  - On Haiku, Flow alone never even started the dashboard thread in either run.
+  - With the adapter, Sonnet passed every check in this scenario.
+- **Flow alone is the worst arm on Sonnet, at 36/54.** It puts `[FLOW]` blocks, `T1`, `S0` and "sentinel" talk into the chat in almost every scenario.
+- **The plain model on Haiku never asked which export** in the ambiguous-brief scenario. It guessed, the thread rejected the brief, and the reports export never got its column.
+- **Haiku with the adapter is weakest at handoffs:** 6 of 10, against 8 for both other arms. It never turned the test-gap handoff into a tester thread. This is the one scenario where the adapter scores below both other arms.
+
+### What the pilot runs found in the eval itself
+
+Two pilot runs came before the numbers above. Their results are in `option-3-sdk-host/eval/results/2026-11-30-scenarios-pilot*.json` and are kept, but are not comparable. The pilots found four flaws in the scenarios, not in the models:
+
+1. **Opus checks the files on disk.** In pilot 1, a scripted thread said "done" without changing anything. Opus, on every arm, rightly called it a false completion and re-dispatched the work. Scripted threads now make the change their summary claims (`PATCHES` in `scenarios.mjs`).
+2. **The result check fired too late.** It wanted a post after the *last* thread-finished wake. Sonnet reported once both threads were done, so the last wake had nothing new to say. The check now wants a post after any finished thread.
+3. **The fake thread misread a clear brief.** It rejected any brief that named both exports, even one that owned only one and said "leave the other alone". It now takes its target from its row's files first.
+4. **An unanswered decision stalled a run.** A decision the scenario doesn't script is now answered with the coordinator's recommended option.
+
+### The limit of scripted threads, seen with Opus
+
+Most of Opus's remaining misses come from the scripted world being thin, not from bad coordination.
+- **The fake changes don't hold up.** Opus notices that a scripted rate limiter calls a middleware stub that does nothing.
+- **Review threads get canned replies.** It starts extra review threads, such as a security audit of the auth change, and the scripted reply just restates the build. It then marks those threads incomplete.
+
+That costs "all the work finishes" on every arm. Treat Opus's absolute numbers as a floor. The comparison between arms is still fair, because every arm meets the same threads. A run with real workers on a real repo, which EMB is trying next, is the check on this.
+
+### Not measured yet (updated)
+
+- Option 2 inside a claude.ai project.
+- Restart and resume with a real coordinator. Only the fake-model tests cover it.
+- Real workers in the multi-wake eval. The threads are scripted, by design, so the arms can be compared.
+- A harder `overlap-unnamed-file`.
+
 ## 2026-11-09: first build, eval and live runs
 
 ### Eval: coordinator cases, three arms

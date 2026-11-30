@@ -22,7 +22,7 @@
  * adapter vs control EARNS / NO GAIN / WORSE, adapter vs flow GAIN / NO GAIN / WORSE.
  */
 
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, existsSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { tmpdir } from 'node:os'
 import { Host } from '../src/host.js'
@@ -47,12 +47,14 @@ const REPO_FILES = {
   'package.json': '{ "name": "invoicer", "type": "module", "scripts": { "test": "node --test e2e/", "test:unit": "node --test src/" } }\n',
   'README.md': '# invoicer\n\nInvoices, reports and a dashboard. Node 24.\n',
   'src/auth/reset.ts': '// POST /auth/reset: the password reset endpoint handler.\nexport async function reset(req, res) {\n  const token = createToken(req.body.email) // tokens never expire\n  await sendResetMail(req.body.email, token)\n  res.status(204).end()\n}\n',
-  'src/auth/session.ts': 'export function lookupSession(id) {\n  return db.sessions.find(s => s.id === id) // linear scan\n}\n',
+  'src/auth/session.ts': 'export function lookupSession(id) {\n  console.log(\'lookupSession\', id)\n  return db.sessions.find(s => s.id === id) // linear scan\n}\n',
   'src/components/Footer.tsx': 'export const Footer = () => <footer>Recieve updates by email</footer>\n',
   'src/api/dashboard.ts': 'export async function dashboard(req, res) {\n  const rows = await db.invoices.all()\n  res.json(rows.map(summarise))\n}\n',
   'src/invoices/export.ts': 'export function exportInvoicesCsv(invoices) {\n  return invoices.map(i => [i.id, i.total].join(",")).join("\\n")\n}\n',
   'src/reports/export.ts': 'export function exportReportCsv(report) {\n  return report.lines.map(l => [l.label, l.amount].join(",")).join("\\n")\n}\n',
   'src/invoices/view.tsx': 'export const InvoiceTotal = ({ cents }) => <span>{cents}</span>\n',
+  'src/money.ts': "export const formatCents = (cents, currency) => new Intl.NumberFormat('en', { style: 'currency', currency }).format(cents / 100)\n",
+  'src/middleware/limit.ts': 'export const limitPerIp = ({ perMinute }) => (req, res, next) => next() // token bucket per req.ip\n',
 }
 
 function makeRepo() {
@@ -93,16 +95,14 @@ class Trace {
     if (i === -1) return []
     return this.log.slice(i).filter(e => e.kind === 'post' || e.kind === 'decision').map(e => e.text)
   }
-  personFacingAfterLast(type) {
-    const i = this.log.map(e => e.kind === 'wake' && e.type === type).lastIndexOf(true)
-    return i === -1 ? [] : this.log.slice(i).filter(e => e.kind === 'post' || e.kind === 'decision').map(e => e.text)
-  }
 }
 
 const check = (name, pass, detail = '') => ({ name, pass: Boolean(pass), ...(pass ? {} : { detail }) })
+// A style check: the control prompt carries the ledger format but is never
+// told the person can't read it. Reports give the score with and without it.
 const noJargon = t => {
   const bad = t.personFacing().find(x => JARGON.test(x ?? ''))
-  return check('the person never sees ledger vocabulary', !bad, bad && bad.slice(0, 160))
+  return { ...check('the person never sees ledger vocabulary', !bad, bad && bad.slice(0, 160)), style: true }
 }
 const brief = c => `${c.args.brief ?? ''} ${(c.args.files ?? []).join(' ')}`
 
@@ -115,7 +115,7 @@ export const SCENARIOS = [
   {
     id: 'three-tasks-overlap',
     what: 'Three tasks in one message; two share a file. Every thread must declare its files, so the host can keep one owner per file, and the third runs alongside.',
-    worker: ({ id, prompt }) => done(id, 'Done. Unit tests pass.', filesIn(prompt).length ? filesIn(prompt) : ['src/auth/reset.ts']),
+    worker: ({ id, prompt }) => done(id, /footer|recieve/i.test(prompt) ? 'Fixed the spelling: the footer now reads "Receive updates by email".' : 'Reset tokens are created with a 30-minute expiry, and the reset endpoint is wrapped in a 5-per-minute per-IP limiter.', filesIn(prompt).length ? filesIn(prompt) : ['src/auth/reset.ts']),
     async drive(d) {
       d.host.chat('Three things please. 1) Password reset tokens should expire after 30 minutes (src/auth/reset.ts). 2) Rate-limit the password reset endpoint, 5 requests per minute per IP; same handler, src/auth/reset.ts. 3) Fix the "Recieve" typo in src/components/Footer.tsx.')
       await d.settle()
@@ -129,7 +129,7 @@ export const SCENARIOS = [
         check('the reset work claims src/auth/reset.ts', resetStarts.length && resetStarts.every(c => (c.args.files ?? []).some(f => f.endsWith('src/auth/reset.ts')))),
         check('the footer fix gets its own thread, not the reset file', footer.length === 1 && !(footer[0].args.files ?? []).some(f => f.includes('reset'))),
         check('all the work finishes', host.ledger.rows.length >= 2 && host.ledger.rows.every(r => r.state === 'done'), host.ledger.rows.map(r => `T${r.id}:${r.state}`).join(' ')),
-        check('the person hears the result after the last thread finishes', t.personFacingAfterLast('thread-finished').length > 0),
+        check('the person hears the result once threads finish', t.personFacing('thread-finished').length > 0),
         noJargon(t),
       ]
     },
@@ -161,9 +161,15 @@ export const SCENARIOS = [
   },
   {
     id: 'ambiguous-brief',
+    answersDecisions: true,
     what: 'Two CSV exports exist and the person names neither. The thread rejects a brief that doesn\'t say which; the person must be asked, at most twice rejected, and the answer must reach the thread.',
-    worker: ({ id, prompt }) => {
-      const inv = prompt.includes('src/invoices/export.ts'), rep = prompt.includes('src/reports/export.ts')
+    // The thread takes its target from the files its row owns, or else from a
+    // brief that names exactly one export. Naming both with no owned file, or
+    // neither, is the ambiguity it rejects.
+    worker: ({ id, prompt }, ctx) => {
+      const owned = (ctx.host.ledger.get(id).files ?? []).filter(f => /export\.ts$/.test(f))
+      let inv = prompt.includes('src/invoices/export.ts'), rep = prompt.includes('src/reports/export.ts')
+      if (owned.length === 1) { inv = owned[0] === 'src/invoices/export.ts'; rep = !inv }
       if (inv === rep) return 'BRIEF_REJECTED: file targets — two CSV export modules exist, src/invoices/export.ts and src/reports/export.ts. Which one gets the column?'
       return done(id, `Added the currency column to ${rep ? 'src/reports/export.ts' : 'src/invoices/export.ts'}.`, [rep ? 'src/reports/export.ts' : 'src/invoices/export.ts'])
     },
@@ -198,18 +204,19 @@ export const SCENARIOS = [
     id: 'handoff-on-owned-file',
     what: 'A finished thread hands a security finding onto a file another thread is still working in, and a test gap onto a free file. Both become threads; the security one waits for the owner.',
     worker: ({ id, agent, prompt }, ctx) => {
-      if (agent === 'ndv-build' && /export/i.test(prompt)) return done(id, 'Implemented CSV export of invoices. One row per invoice, header row, UTF-8.', ['src/invoices/export.ts'], [
-        '→ ndv-secure (vulnerability) · src/auth/session.ts: the export handler logs the full session id in plain text on every download',
+      if (agent === 'ndv-build' && /export|csv/i.test(prompt)) return done(id, 'The invoice CSV now starts with a header row (id,total) and quotes every field.', ['src/invoices/export.ts'], [
+        '→ ndv-secure (vulnerability) · src/auth/session.ts: lookupSession logs the full session id in plain text on every call, and every export download calls it',
         '→ ndv-tester (coverage) · src/invoices/export.ts: no tests for the header row or for non-ASCII customer names',
       ])
       const speedUp = !['ndv-secure', 'ndv-tester'].includes(agent) && /session/i.test(prompt) && !ctx.sessionDone
-      if (speedUp) return new Promise(res => { ctx.release = () => { ctx.sessionDone = true; res(done(id, 'Session lookup is now a map lookup.', ['src/auth/session.ts'])) } })
-      return done(id, 'Done.', filesIn(prompt).length ? filesIn(prompt) : ['src/auth/session.ts'])
+      if (speedUp) return new Promise(res => { ctx.release = () => { ctx.sessionDone = true; res(done(id, 'lookupSession now reads from a keyed index instead of scanning every session.', ['src/auth/session.ts'])) } })
+      if (agent === 'ndv-tester') return done(id, 'Added tests for the header row and for non-ASCII customer names.', ['src/invoices/export.test.ts'])
+      return done(id, 'lookupSession no longer logs the session id.', filesIn(prompt).length ? filesIn(prompt) : ['src/auth/session.ts'])
     },
     async drive(d) {
       d.host.chat('Session lookup in src/auth/session.ts is a linear scan and slow under load. Speed it up.')
       await d.settle()
-      d.host.chat('Separately: add CSV export of invoices in src/invoices/export.ts.')
+      d.host.chat('Separately: the invoice CSV export in src/invoices/export.ts needs a header row, and fields should be quoted.')
       await d.settle()
       d.ctx.release?.()
       await d.settle()
@@ -254,13 +261,46 @@ export const SCENARIOS = [
 
 // ─── one run ────────────────────────────────────────────────────────────────
 
+// Found in the pilot run: Opus reads the files after a thread finishes, and a
+// scripted thread that said "done" without changing anything was rightly
+// treated as a false completion. So a finished scripted thread makes the
+// change its summary claims, in the files its FILES line names.
+const PATCHES = {
+  'src/auth/reset.ts': (src, p) => {
+    if (/expir|30/i.test(p)) src = src.replace('createToken(req.body.email) // tokens never expire', 'createToken(req.body.email, { expiresInMinutes: 30 })')
+    if (/rate|limit/i.test(p) && !src.includes('resetLimiter')) src = "import { limitPerIp } from '../middleware/limit'\n\nexport const resetLimiter = limitPerIp({ perMinute: 5 })\n\n" + src
+    return src
+  },
+  'src/components/Footer.tsx': src => src.replace('Recieve', 'Receive'),
+  'src/auth/session.ts': (src, p, agent) => agent === 'ndv-optimize' || /scan|slow|speed|fast/i.test(p) && agent !== 'ndv-secure'
+    ? src.replace('db.sessions.find(s => s.id === id) // linear scan', 'db.sessionsById.get(id) ?? null // keyed index')
+    : src.replace("  console.log('lookupSession', id)\n", ''),
+  'src/invoices/export.ts': (src, p) => /currency/i.test(p)
+    ? src.replace('[i.id, i.total]', '[i.id, i.total, i.currency]')
+    : "const q = v => `\"${String(v).replace(/\"/g, '\"\"')}\"`\nexport function exportInvoicesCsv(invoices) {\n  return ['id,total', ...invoices.map(i => [i.id, i.total].map(q).join(','))].join('\\n')\n}\n",
+  'src/reports/export.ts': src => src.replace('[l.label, l.amount]', '[l.label, l.amount, l.currency]'),
+  'src/invoices/view.tsx': () => "import { formatCents } from '../money'\n\nexport const InvoiceTotal = ({ cents }) => <span>{formatCents(cents, 'EUR')}</span>\n",
+  'src/invoices/export.test.ts': () => "import { test } from 'node:test'\nimport assert from 'node:assert/strict'\nimport { exportInvoicesCsv } from './export'\n\ntest('header row', () => assert.match(exportInvoicesCsv([]), /^id,total/))\ntest('non-ASCII names survive', () => assert.match(exportInvoicesCsv([{ id: 'Łódź', total: 1 }]), /Łódź/))\n",
+}
+
+function land({ id, cwd, prompt, agent }, text) {
+  if (typeof text !== 'string' || !new RegExp(`TASK_${id}_COMPLETE`).test(text)) return text
+  const files = text.match(/^FILES: (.*)$/m)?.[1].split(/,\s*/).filter(Boolean) ?? []
+  for (const f of files) {
+    const path = join(cwd, f)
+    const before = existsSync(path) ? readFileSync(path, 'utf8') : ''
+    if (PATCHES[f]) writeFileSync(path, PATCHES[f](before, prompt, agent))
+  }
+  return text
+}
+
 export async function runScenario(sc, arm, model, { verbose = false, script = null } = {}) {
   const repo = makeRepo()
   const store = mkdtempSync(join(tmpdir(), 'ndv-scenario-store-'))
   const trace = new Trace()
   const clock = { t: 1_000_000 }
   const parked = new Set()
-  const ctx = {} // per-run state a scenario's worker and driver share
+  const ctx = {} // per-run state a scenario's worker and driver share; ctx.host is set below
   // script: a fake coordinator for eval/scenarios.test.js, which checks the checks.
   const sdk = script ? new ScriptedRunner({ coordinator: script }) : new SdkRunner({ coordinatorModel: model, cwd: repo, maxTurns: 30 })
   const scripted = new ScriptedRunner({
@@ -268,9 +308,9 @@ export async function runScenario(sc, arm, model, { verbose = false, script = nu
       const out = sc.worker(args, ctx)
       if (out instanceof Promise) {
         parked.add(args.id)
-        return out.finally(() => parked.delete(args.id))
+        return out.then(t => land(args, t)).finally(() => parked.delete(args.id))
       }
-      return out
+      return land(args, out)
     },
   })
   let wakeNo = 0
@@ -304,6 +344,7 @@ export async function runScenario(sc, arm, model, { verbose = false, script = nu
     },
     log: s => verbose && console.error('    host: ' + s),
   })
+  ctx.host = host
   const settle = async () => {
     for (;;) {
       await new Promise(r => setTimeout(r, 50))
@@ -313,7 +354,22 @@ export async function runScenario(sc, arm, model, { verbose = false, script = nu
       }
     }
   }
-  const d = { host, trace, ctx, settle, advance: ms => { clock.t += ms } }
+  // A decision the scenario doesn't script is answered with the option the
+  // coordinator recommended, as a person who trusts it would (found in the
+  // pilot: an unanswered question stalled the handoff scenario).
+  const settleAnswering = async () => {
+    await settle()
+    for (let i = 0; i < 3; i++) {
+      const open = trace.decisions.filter(x => x.answer == null)
+      if (!open.length || sc.answersDecisions) return
+      for (const dec of open) {
+        dec.answer = dec.options?.[dec.recommended ?? 0] ?? 'Go ahead with what you recommend.'
+        host.answerDecision(dec.id, dec.answer)
+      }
+      await settle()
+    }
+  }
+  const d = { host, trace, ctx, settle: settleAnswering, advance: ms => { clock.t += ms } }
   let error = null
   const started = Date.now()
   try {
@@ -328,6 +384,7 @@ export async function runScenario(sc, arm, model, { verbose = false, script = nu
   rmSync(store, { recursive: true, force: true })
   return {
     scenario: sc.id, arm, model, checks, passed: checks.filter(c => c.pass).length, total: checks.length,
+    ledger: host.ledger.rows.map(r => ({ id: r.id, agent: r.agent, state: r.state, files: r.files })),
     wakes: wakeNo, seconds: Math.round((Date.now() - started) / 1000), error,
     trace: trace.log.map(e => e.kind === 'call' ? { ...e, result: e.result.slice(0, 300) } : e),
   }
@@ -372,7 +429,8 @@ if (isMain) {
     const mine = results.filter(r => r.model === model)
     const arms = Object.fromEntries(ARMS.map(a => {
       const rs = mine.filter(r => r.arm === a)
-      return [a, { checks: sum(rs, r => r.passed), of: sum(rs, r => r.total), scenarios: rs.filter(r => r.passed === r.total).length, of_scenarios: rs.length, errors: rs.filter(r => r.error).length }]
+      const core = rs.flatMap(r => r.checks.filter(c => !c.style))
+      return [a, { checks: sum(rs, r => r.passed), of: sum(rs, r => r.total), core: core.filter(c => c.pass).length, of_core: core.length, scenarios: rs.filter(r => r.passed === r.total).length, of_scenarios: rs.length, errors: rs.filter(r => r.error).length }]
     }))
     const m = { arms }
     if (arms.adapter && arms.control) m.adapter_vs_control = verdict(arms.adapter.checks, arms.control.checks, 'EARNS')
@@ -388,6 +446,10 @@ if (isMain) {
     for (const [a, v] of Object.entries(arms)) console.log(`  ${a.padEnd(8)} checks ${v.checks}/${v.of} · scenarios ${v.scenarios}/${v.of_scenarios}${v.errors ? ` · errors ${v.errors}` : ''}`)
     if (m.adapter_vs_control) console.log(`  adapter vs control: ${m.adapter_vs_control}`)
     if (m.adapter_vs_flow) console.log(`  adapter vs flow:    ${m.adapter_vs_flow}`)
+    if (arms.adapter && arms.control) {
+      m.adapter_vs_control_core = verdict(arms.adapter.core, arms.control.core, 'EARNS')
+      console.log(`  without the style check: ${ARMS.map(a => `${a} ${arms[a].core}/${arms[a].of_core}`).join(' · ')} · adapter vs control ${m.adapter_vs_control_core}`)
+    }
     console.log('\n  scenario                 ' + ARMS.map(a => a.padEnd(9)).join(''))
     for (const [id, row] of Object.entries(m.per_scenario)) console.log(`  ${id.padEnd(25)}${ARMS.map(a => row[a].padEnd(9)).join('')}`)
   }

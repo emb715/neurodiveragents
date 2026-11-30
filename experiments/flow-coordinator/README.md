@@ -14,7 +14,8 @@ Results so far: [FINDINGS.md](FINDINGS.md).
 | `option-2-adapter/claude-flow-coordinator` | Option 2 in a terminal: `claude-flow` with the adapter appended |
 | `option-2-adapter/project-instructions.md` | Option 2 in a claude.ai project: the block to paste into project instructions |
 | `option-3-sdk-host/` | Option 3: our own host on the Claude Agent SDK. Event loop, saved ledger, one worker session per thread in its own git worktree, terminal chat |
-| `eval/` | 10 coordinator cases and a three-arm runner: plain model vs Flow alone vs Flow plus adapter |
+| `eval/` | 10 single-turn coordinator cases and a three-arm runner: plain model vs Flow alone vs Flow plus adapter. `arms.mjs` holds the three prompts both evals use |
+| `option-3-sdk-host/eval/` | 5 multi-wake scenarios on the real host, scored from its recorded tool calls, ledger and chat |
 
 ## The three options
 
@@ -56,15 +57,24 @@ node experiments/flow-coordinator/eval/run.mjs --dry           # what would run
 node experiments/flow-coordinator/eval/run.mjs                 # Haiku 4.5 + Sonnet 5, 1 run each, 60 calls
 node experiments/flow-coordinator/eval/run.mjs --runs 3 --out experiments/flow-coordinator/eval/results/<name>.json
 node --test experiments/flow-coordinator/eval/cases.test.js    # fixture integrity, no tokens
+
+# Multi-wake: the real option-3 host, a real coordinator, scripted threads
+cd experiments/flow-coordinator/option-3-sdk-host
+node eval/scenarios.mjs --list                                  # the 5 scenarios
+node eval/scenarios.mjs --models claude-sonnet-5 --runs 2 --out eval/results/<name>.json
 ```
 
 Every arm gets the same action format and the same wake input; the arms differ only in Flow and the adapter. The control arm is built the way `scripts/eval-behavior.mjs` builds its control: routing table, handoff line, `BRIEF_REJECTED` and the ledger format, nothing else. Scoring reuses `scripts/behavior-checks.mjs`. The project's rule decides: ship only if Flow plus adapter beats the control (EARNS) and beats Flow alone (GAIN) on every model.
 
-The cases test the text layer. The host's guarantees are tested in code by `option-3-sdk-host/test/host.test.js`.
+The single-turn cases score one wake. The multi-wake scenarios run the option-3 host through several wakes, with the same three arms, and score the recorded tool calls, ledger and chat. Threads are scripted, so every arm meets the same replies and silences. The host's own guarantees are tested in code by `option-3-sdk-host/test/host.test.js`.
 
 ## Where it stands
 
-After 3 runs on Haiku 4.5 and Sonnet 5, Flow plus the adapter beats both the plain model and Flow alone, by 3 to 4 checks out of 75. Flow alone scores below the plain model. Two live runs of option 3 each found a real bug that the fake-model tests couldn't; both are fixed. Details in [FINDINGS.md](FINDINGS.md).
+Flow plus the adapter beats both the plain model and Flow alone on Haiku 4.5, Sonnet 5 and Opus 5, in both evals.
+- **Single-turn (fixture v3):** by 8 to 17 checks out of 81.
+- **Multi-wake scenarios on the real host:** by 3 to 11 checks out of 54.
+
+Flow alone is no better than the plain model, and in the chat it leaks its own vocabulary. Two live runs of option 3 each found a real bug; both are fixed. Details in [FINDINGS.md](FINDINGS.md).
 
 ## How to pivot from here
 
