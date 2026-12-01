@@ -2,6 +2,13 @@
 
 Running log of what the experiment has shown. Newest first.
 
+## 2026-12-01: first run through Claude Desktop
+
+EMB's Desktop started the server from the README config (absolute paths for node, the script and `claude`). Called through it from another session, one read-only `ndv-research` thread on `bin/coordinator-prompt.mjs` started, ran as a `claude -p` worker on EMB's machine, finished within one `next_event` wait (55 s), and came back with a summary, the files it read, and two handoffs. The ledger widened the row to the extra file the thread read. Both handoffs were real bugs and are fixed:
+
+- `adapterOnly()` with an unknown host returned the text "undefined" as part of the prompt. It now throws, as `assemble()` does.
+- The CLI entry check compared `argv[1]` with the module path as written. Through a symlink (macOS `/tmp`, an npm bin link) the two differ, the CLI printed nothing, and `claude-flow --coordinator` would have started with an empty prompt. It now compares real paths. A test runs the CLI through a symlink.
+
 ## 2026-11-30 (cleanup): one host, no option numbers; ready for Claude Desktop
 
 - `option-3-sdk-host/` is now `host/` (the SDK is one of its runners, not what it is), and `option-2-adapter/project-instructions.md` is now `claude-ai-project.md`. The skill's host headings no longer say "option 2" or "option 3". Older entries below keep their original wording, with paths updated.

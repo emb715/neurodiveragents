@@ -14,7 +14,7 @@
  *   node bin/coordinator-prompt.mjs --list       # list the hosts the skill binds
  */
 
-import { readFileSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -67,10 +67,19 @@ export function assemble(host, { agentsDir } = {}) {
 
 // Coordinator mode with its host block, for a host that already carries Flow.
 export function adapterOnly(host) {
-  return [adapterBody(), hostBlocks()[host]].join('\n\n')
+  const blocks = hostBlocks()
+  if (!blocks[host]) throw new Error(`Unknown host "${host}". Known: ${Object.keys(blocks).join(', ')}`)
+  return [adapterBody(), blocks[host]].join('\n\n')
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+// Compared by real path: through a symlink (macOS /tmp, an npm bin link) the
+// two spellings differ, and a plain compare would skip the CLI and print nothing.
+function isMain() {
+  if (!process.argv[1]) return false
+  try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)) } catch { return false }
+}
+
+if (isMain()) {
   const host = process.argv[2]
   if (!host || host === '--list') {
     console.log(Object.keys(hostBlocks()).join('\n'))
