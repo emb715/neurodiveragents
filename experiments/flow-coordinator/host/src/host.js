@@ -81,6 +81,9 @@ const WAKE_LABEL = {
   'host-restarted': 'restart',
 }
 
+// Flow's private vocabulary: a reply carrying it is a note, not an answer.
+const PROTOCOL_TOKENS = /\[FLOW\]|TASK_\d+_COMPLETE|BRIEF_REJECTED|^\s*HANDOFF\b/m
+
 export class Host {
   constructor({
     storeDir, runner, surface, repoRoot = REPO_ROOT, agentsDir = P.DEFAULT_AGENTS_DIR,
@@ -403,9 +406,14 @@ export class Host {
     // Found in the first live run: asked a plain question, the coordinator
     // answered in its final text instead of calling post_message, and the
     // person saw nothing. When the person is the one waiting, forward it.
+    // Not when it carries Flow's own protocol: then it is a private note,
+    // not an answer, and the person must not see it.
     if (!posted && PERSON_WAITS.has(event.type) && res?.text?.trim()) {
-      this.log(`forwarded final text of a ${event.type} wake (no post_message call)`)
-      tools.post_message.handler({ text: res.text.trim() })
+      if (PROTOCOL_TOKENS.test(res.text)) this.log(`final text of a ${event.type} wake not forwarded: it carries protocol tokens`)
+      else {
+        this.log(`forwarded final text of a ${event.type} wake (no post_message call)`)
+        tools.post_message.handler({ text: res.text.trim() })
+      }
     }
     if (res?.sessionId && res.sessionId !== this.state.coordinatorSession) {
       this.state.coordinatorSession = res.sessionId

@@ -337,6 +337,14 @@ test('a chat answer left in final text, with no post_message, still reaches the 
   cleanup()
 })
 
+test('final text of a chat wake is not forwarded when it carries protocol tokens', async () => {
+  const { host, posts, cleanup } = setup({ coordinator: async () => '[FLOW] S0 · routing to ndv-build\nTASK_1_COMPLETE' })
+  host.chat('fix the typo in README')
+  await host.idle()
+  assert.deepEqual(posts, [])
+  cleanup()
+})
+
 test('final text of a thread event is not forwarded: it may be a private note', async () => {
   const { host, posts, cleanup } = setup({
     coordinator: async ({ call, wake }) => {
