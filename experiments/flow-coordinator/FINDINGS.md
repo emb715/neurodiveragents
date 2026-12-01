@@ -13,6 +13,8 @@ The fence changes the wake text, so the multi-wake scenarios were re-run on Haik
 
 A third finding said threads shouldn't load the coordinated repo's `CLAUDE.md` and project settings. That is a design choice, not a bug: the repo is one the person chose to work on, and its rules (test commands, the merge gate) are what threads should follow. EMB chose to keep it and add `--no-project-settings` for a repo you don't trust.
 
+Two more were dismissed by design, on EMB's call: fencing the person's chat text as data (the person's messages are the coordinator's instructions), and asking before each coordinator tool call (its only tools are the host's six actions, whose rules the host enforces in code, and a prompt per `start_thread` would stall the async loop).
+
 The single-turn fixture still shows the unfenced format; it scores answers, not the host.
 
 ## 2026-12-01: first run through Claude Desktop
