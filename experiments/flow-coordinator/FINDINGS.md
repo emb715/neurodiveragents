@@ -2,6 +2,15 @@
 
 Running log of what the experiment has shown. Newest first.
 
+## 2026-12-01: two security findings from the code scan, fixed
+
+GitHub's AI-application scan flagged the host twice. Both were real:
+
+- **Full briefs and replies on disk.** `threads/T<n>.md` kept every brief and reply in full, inside the coordinated repo, and `.ndv/` wasn't gitignored. Now the store writes its own `.gitignore` (`*`), the repo ignores `.ndv/`, and a thread log keeps one line per reply (agent, outcome, sizes, files). `--log-threads` brings back the full text for debugging.
+- **Thread text in the coordinator's wake, unmarked.** A thread's summary, handoffs and rejection reason went into the wake as plain prompt text, so a thread that read a malicious file could steer the coordinator. They now arrive inside `<thread-output>` with a line saying it is data, not instructions, and a closing tag in the text is defused. Not covered: handoff text in the ledger's "open handoffs" column, which is shortened but still unfenced.
+
+The fence changes the wake text, so the multi-wake scenarios were re-run on Haiku, coordinator-mode arm only, 2 runs (`host/eval/results/2026-12-01-scenarios-fenced.json`): 41 of 54, against 42 with the v3 text and 43 with the reverted tightening. Within noise. The single-turn fixture still shows the unfenced format; it scores answers, not the host.
+
 ## 2026-12-01: first run through Claude Desktop
 
 EMB's Desktop started the server from the README config (absolute paths for node, the script and `claude`). Called through it from another session, one read-only `ndv-research` thread on `bin/coordinator-prompt.mjs` started, ran as a `claude -p` worker on EMB's machine, finished within one `next_event` wait (55 s), and came back with a summary, the files it read, and two handoffs. The ledger widened the row to the extra file the thread read. Both handoffs were real bugs and are fixed:

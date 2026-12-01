@@ -192,6 +192,7 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()
     maxThreads: Number(arg('max-threads', '4')),
     quietMs: Number(arg('quiet-minutes', '120')) * 60_000,
     worktrees: !process.argv.includes('--no-worktrees'),
+    logThreads: process.argv.includes('--log-threads'),
     heartbeatMs: 0,
     log: s => process.stderr.write(s + '\n'),
   })

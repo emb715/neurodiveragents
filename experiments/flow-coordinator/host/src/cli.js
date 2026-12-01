@@ -15,6 +15,7 @@
  *   --max-threads <n>      threads running at once (default 4)
  *   --quiet-minutes <n>    minutes before a check-in (default 120)
  *   --no-worktrees         run every thread in --repo itself
+ *   --log-threads          keep full briefs and replies in <store>/threads (off: a one-line record each)
  *   --quiet                hide the progress lines (tool calls, heartbeats)
  *   --workers sdk|cli      run threads through the Agent SDK (default) or `claude -p`
  *
@@ -57,6 +58,7 @@ const host = new Host({
   maxThreads: Number(arg('max-threads', '4')),
   quietMs: Number(arg('quiet-minutes', '120')) * 60_000,
   worktrees: !process.argv.includes('--no-worktrees'),
+  logThreads: process.argv.includes('--log-threads'),
   log: s => process.stderr.write(s + '\n'),
 })
 

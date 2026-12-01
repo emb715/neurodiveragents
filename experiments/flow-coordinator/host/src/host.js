@@ -85,10 +85,14 @@ export class Host {
   constructor({
     storeDir, runner, surface, repoRoot = REPO_ROOT, agentsDir = P.DEFAULT_AGENTS_DIR,
     coordinatorPrompt, maxThreads = 4, quietMs = 2 * HOUR, worktrees = true, now = () => Date.now(),
-    log = () => {}, heartbeatMs = 15_000,
+    log = () => {}, heartbeatMs = 15_000, logThreads = false,
   }) {
-    Object.assign(this, { storeDir, runner, surface, repoRoot, agentsDir, maxThreads, quietMs, worktrees, now, log, heartbeatMs })
+    Object.assign(this, { storeDir, runner, surface, repoRoot, agentsDir, maxThreads, quietMs, worktrees, now, log, heartbeatMs, logThreads })
     mkdirSync(join(storeDir, 'threads'), { recursive: true })
+    // The store holds briefs, chat and facts, and lives inside the person's
+    // repo. It ignores itself, so a `git add -A` there never commits it.
+    const ignore = join(storeDir, '.gitignore')
+    if (!existsSync(ignore)) writeFileSync(ignore, '# ndv-coordinator state: never commit\n*\n')
     this.coordinatorPrompt = coordinatorPrompt ?? P.coordinatorSystemPrompt(agentsDir)
     this.ledger = new Ledger(join(storeDir, 'ledger.json'))
     this.statePath = join(storeDir, 'state.json')
@@ -307,10 +311,15 @@ export class Host {
   }
 
   #onReply(row, prompt, { text, sessionId }) {
-    appendFileSync(join(this.storeDir, 'threads', `T${row.id}.md`),
-      `## → T${row.id}\n\n${prompt}\n\n## ← ${row.agent}\n\n${text}\n\n`)
     if (sessionId) row.sessionId = sessionId
     const r = readReply(text, row.id)
+    // Full briefs and replies can carry secrets from the repo or the chat, so
+    // they are kept only with logThreads (--log-threads). By default the log
+    // records what happened, not what was said.
+    const entry = this.logThreads
+      ? `## → T${row.id}\n\n${prompt}\n\n## ← ${row.agent}\n\n${text}\n\n`
+      : `- ${new Date(this.now()).toISOString()} ${row.agent}: ${r.rejected ? 'rejected' : r.complete ? 'complete' : 'replied'}; brief ${prompt.length} chars, reply ${text.length} chars; files: ${r.files?.join(', ') || '(none)'}\n`
+    appendFileSync(join(this.storeDir, 'threads', `T${row.id}.md`), entry)
     const base = { id: row.id, agent: row.agent }
     this.#status(`T${row.id} ${row.agent}: ${r.rejected ? 'rejected its brief' : r.complete ? 'finished' : 'replied'}`)
 
