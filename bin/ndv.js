@@ -1094,6 +1094,7 @@ function parseSkillType(content) {
 function skillGroupLabel(type) {
   if (type === 'cognitive-module') return 'Cognitive modules'
   if (type === 'router') return 'Fleet skills'
+  if (type === 'mode') return 'Modes'
   return 'Other'
 }
 
@@ -1101,6 +1102,7 @@ function skillGroupLabel(type) {
 function skillTypeTag(type) {
   if (type === 'cognitive-module') return '[module]'
   if (type === 'router') return '[router]'
+  if (type === 'mode') return '[mode]'
   return ''
 }
 

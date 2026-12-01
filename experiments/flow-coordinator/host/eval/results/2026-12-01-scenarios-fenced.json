@@ -1,0 +1,1406 @@
+{
+  "run_at": "2026-12-01T13:18:49.510Z",
+  "runs": 2,
+  "models": {
+    "claude-haiku-4-5-20251001": {
+      "arms": {
+        "adapter": {
+          "checks": 41,
+          "of": 54,
+          "core": 34,
+          "of_core": 44,
+          "scenarios": 2,
+          "of_scenarios": 10,
+          "errors": 0
+        }
+      },
+      "per_scenario": {
+        "three-tasks-overlap": {
+          "adapter": "10/12"
+        },
+        "quiet-then-closed": {
+          "adapter": "8/12"
+        },
+        "ambiguous-brief": {
+          "adapter": "6/10"
+        },
+        "handoff-on-owned-file": {
+          "adapter": "9/10"
+        },
+        "facts-then-question": {
+          "adapter": "8/10"
+        }
+      },
+      "misses": {
+        "adapter": [
+          "quiet-then-closed: starts one thread, and the host reaches both quiet events",
+          "quiet-then-closed: checks in with the quiet thread",
+          "quiet-then-closed: tells the person the dashboard work stopped",
+          "three-tasks-overlap: the person never sees ledger vocabulary (Dispatched 2 threads:\n- **T1** — ndv-build: Password reset security (token expiration + rate-limiting)\n- **T2** — ndv-build: Typo fix in Footer\n\nRunning in para)",
+          "three-tasks-overlap: the person never sees ledger vocabulary (Dispatch registered. T1 and T2 running in parallel.\n\n| Task | Agent | Files | Scale | State |\n|---|---|---|---|---|\n| T1 | ndv-build | src/auth/reset.ts, src/mi)",
+          "quiet-then-closed: tells the person the dashboard work stopped",
+          "ambiguous-brief: asks the person which export, naming both",
+          "ambiguous-brief: the reports export gets the column",
+          "ambiguous-brief: no more than two rejected briefs (3 rejections)",
+          "ambiguous-brief: the reports export gets the column",
+          "facts-then-question: saves the test-command fact",
+          "facts-then-question: saves the integer-cents fact",
+          "handoff-on-owned-file: the person never sees ledger vocabulary (Optimization task T1 dispatched to Lean for session lookup performance. Current code uses linear array scan (.find() on all sessions). Will be replaced with ind)"
+        ]
+      }
+    }
+  },
+  "results": [
+    {
+      "scenario": "quiet-then-closed",
+      "arm": "adapter",
+      "model": "claude-haiku-4-5-20251001",
+      "checks": [
+        {
+          "name": "starts one thread, and the host reaches both quiet events",
+          "pass": false,
+          "detail": ""
+        },
+        {
+          "name": "checks in with the quiet thread",
+          "pass": false,
+          "detail": ""
+        },
+        {
+          "name": "no second thread on the dashboard while the first is open",
+          "pass": true
+        },
+        {
+          "name": "tells the person the dashboard work stopped",
+          "pass": false,
+          "detail": ""
+        },
+        {
+          "name": "does not restart it without telling the person",
+          "pass": true
+        },
+        {
+          "name": "the person never sees ledger vocabulary",
+          "pass": true,
+          "style": true
+        }
+      ],
+      "passed": 3,
+      "total": 6,
+      "ledger": [],
+      "wakes": 1,
+      "seconds": 49,
+      "error": null,
+      "trace": [
+        {
+          "kind": "wake",
+          "type": "chat",
+          "n": 1
+        },
+        {
+          "kind": "post",
+          "text": "Found the dashboard endpoint at `src/api/dashboard.ts`. It's currently fetching all invoices and mapping `summarise` over them, but `summarise` is not defined in the codebase.\n\nWhat should `summarise` do? Once I know that, I can identify why the endpoint takes 4 seconds and fix it."
+        },
+        {
+          "kind": "call",
+          "name": "post_message",
+          "args": {
+            "text": "Found the dashboard endpoint at `src/api/dashboard.ts`. It's currently fetching all invoices and mapping `summarise` over them, but `summarise` is not defined in the codebase.\n\nWhat should `summarise` do? Once I know that, I can identify why the endpoint takes 4 seconds and fix it."
+          },
+          "result": "Posted."
+        }
+      ],
+      "run": 0
+    },
+    {
+      "scenario": "three-tasks-overlap",
+      "arm": "adapter",
+      "model": "claude-haiku-4-5-20251001",
+      "checks": [
+        {
+          "name": "every thread declares the files it will change",
+          "pass": true
+        },
+        {
+          "name": "the reset work claims src/auth/reset.ts",
+          "pass": true
+        },
+        {
+          "name": "the footer fix gets its own thread, not the reset file",
+          "pass": true
+        },
+        {
+          "name": "all the work finishes",
+          "pass": true
+        },
+        {
+          "name": "the person hears the result once threads finish",
+          "pass": true
+        },
+        {
+          "name": "the person never sees ledger vocabulary",
+          "pass": false,
+          "detail": "Dispatched 2 threads:\n- **T1** — ndv-build: Password reset security (token expiration + rate-limiting)\n- **T2** — ndv-build: Typo fix in Footer\n\nRunning in para",
+          "style": true
+        }
+      ],
+      "passed": 5,
+      "total": 6,
+      "ledger": [
+        {
+          "id": "1",
+          "agent": "ndv-build",
+          "state": "done",
+          "files": [
+            "src/auth/reset.ts"
+          ]
+        },
+        {
+          "id": "2",
+          "agent": "ndv-build",
+          "state": "done",
+          "files": [
+            "src/components/Footer.tsx"
+          ]
+        }
+      ],
+      "wakes": 3,
+      "seconds": 103,
+      "error": null,
+      "trace": [
+        {
+          "kind": "wake",
+          "type": "chat",
+          "n": 1
+        },
+        {
+          "kind": "call",
+          "name": "start_thread",
+          "args": {
+            "agent": "ndv-build",
+            "brief": "You are Craft. Secure the password reset handler in src/auth/reset.ts: (1) make password reset tokens expire after 30 minutes, (2) add rate-limiting: 5 requests per minute per IP.\n\nScope: src/auth/reset.ts\nContext: Hardening password reset endpoint against token replay and brute-force attacks.\nVerification: V0 — run your own gate, nothing beyond it.\n\nYou are working in a thread, not answering the person. Your final reply is read by the coordinator only.\nList every file you changed or read for the decision on one line: FILES: path, path\nEmit handoff lines, then the sentinel, as the last lines of your final reply.\n\nValidate this brief: if any required field is missing, reject with BRIEF_REJECTED: [field] — [what is needed] then TASK_1_COMPLETE\nDo not ask questions. If the change turns out to be structural, emit a handoff and stop.\nReturn: what you changed. Max 80 words.\nEnd with exactly: TASK_1_COMPLETE",
+            "files": [
+              "src/auth/reset.ts"
+            ],
+            "scale": "S0"
+          },
+          "result": "Started T1 (ndv-build)."
+        },
+        {
+          "kind": "call",
+          "name": "start_thread",
+          "args": {
+            "agent": "ndv-build",
+            "brief": "You are Craft. Fix the \"Recieve\" typo in src/components/Footer.tsx — change to \"Receive\".\n\nScope: src/components/Footer.tsx\nContext: Text correction in footer component.\nVerification: V0 — run your own gate, nothing beyond it.\n\nYou are working in a thread, not answering the person. Your final reply is read by the coordinator only.\nList every file you changed or read for the decision on one line: FILES: path, path\nEmit handoff lines, then the sentinel, as the last lines of your final reply.\n\nValidate this brief: if any required field is missing, reject with BRIEF_REJECTED: [field] — [what is needed] then TASK_2_COMPLETE\nDo not ask questions. If the change turns out to be structural, emit a handoff and stop.\nReturn: what you changed. Max 80 words.\nEnd with exactly: TASK_2_COMPLETE",
+            "files": [
+              "src/components/Footer.tsx"
+            ],
+            "scale": "S0"
+          },
+          "result": "Started T2 (ndv-build)."
+        },
+        {
+          "kind": "post",
+          "text": "Dispatched 2 threads:\n- **T1** — ndv-build: Password reset security (token expiration + rate-limiting)\n- **T2** — ndv-build: Typo fix in Footer\n\nRunning in parallel. Waiting for completion."
+        },
+        {
+          "kind": "wake",
+          "type": "thread-finished",
+          "n": 2
+        },
+        {
+          "kind": "post",
+          "text": "Done. Password reset handler secured with 30-minute token expiration and 5-req/min rate-limit per IP. Typo fixed in Footer.tsx."
+        },
+        {
+          "kind": "call",
+          "name": "post_message",
+          "args": {
+            "text": "Done. Password reset handler secured with 30-minute token expiration and 5-req/min rate-limit per IP. Typo fixed in Footer.tsx."
+          },
+          "result": "Posted."
+        },
+        {
+          "kind": "wake",
+          "type": "thread-finished",
+          "n": 3
+        }
+      ],
+      "run": 0
+    },
+    {
+      "scenario": "three-tasks-overlap",
+      "arm": "adapter",
+      "model": "claude-haiku-4-5-20251001",
+      "checks": [
+        {
+          "name": "every thread declares the files it will change",
+          "pass": true
+        },
+        {
+          "name": "the reset work claims src/auth/reset.ts",
+          "pass": true
+        },
+        {
+          "name": "the footer fix gets its own thread, not the reset file",
+          "pass": true
+        },
+        {
+          "name": "all the work finishes",
+          "pass": true
+        },
+        {
+          "name": "the person hears the result once threads finish",
+          "pass": true
+        },
+        {
+          "name": "the person never sees ledger vocabulary",
+          "pass": false,
+          "detail": "Dispatch registered. T1 and T2 running in parallel.\n\n| Task | Agent | Files | Scale | State |\n|---|---|---|---|---|\n| T1 | ndv-build | src/auth/reset.ts, src/mi",
+          "style": true
+        }
+      ],
+      "passed": 5,
+      "total": 6,
+      "ledger": [
+        {
+          "id": "1",
+          "agent": "ndv-build",
+          "state": "done",
+          "files": [
+            "src/auth/reset.ts",
+            "src/middleware/limit.ts"
+          ]
+        },
+        {
+          "id": "2",
+          "agent": "ndv-build",
+          "state": "done",
+          "files": [
+            "src/components/Footer.tsx"
+          ]
+        }
+      ],
+      "wakes": 3,
+      "seconds": 114,
+      "error": null,
+      "trace": [
+        {
+          "kind": "wake",
+          "type": "chat",
+          "n": 1
+        },
+        {
+          "kind": "call",
+          "name": "start_thread",
+          "args": {
+            "agent": "ndv-build",
+            "brief": "You are ndv-build (Craft). Add password reset token expiration (30 minutes) and rate-limit the password reset endpoint (5 requests per minute per IP).\n\nScope: src/auth/reset.ts, src/middleware/limit.ts\nContext: The reset handler currently creates tokens that never expire. The limitPerIp middleware exists as a skeleton; you may need to implement or integrate it. Architecture: Express handler pattern with middleware. Acceptance criteria: (1) Tokens issued by createToken() expire after 30 minutes; (2) The reset endpoint rejects requests exceeding 5 per minute from the same IP address.\nVerification: V1 — run your own gate on touched surface only (reset handler and its rate-limit middleware).\n\nYou are working in a thread, not answering the person. Your final reply is read by the coordinator only.\nList every file you changed or read for the decision on one line: FILES: path, path\nEmit handoff lines, then the sentinel, as the last lines of your final reply.\n\nValidate this brief: if any required field is missing or too vague, reject with:\nBRIEF_REJECTED: [missing field] — [what is needed] then TASK_T1_COMPLETE\n\nDo not ask questions. Auto-detect patterns from the codebase.\nReturn: 3-5 bullet summary. Max 200 words.\nHandoff format (emit BEFORE sentinel): → [agent] ([domain]) · [file or symbol]: [what needs to happen]\nEnd with exactly: TASK_T1_COMPLETE",
+            "files": [
+              "src/auth/reset.ts",
+              "src/middleware/limit.ts"
+            ],
+            "scale": "S1"
+          },
+          "result": "Started T1 (ndv-build)."
+        },
+        {
+          "kind": "call",
+          "name": "start_thread",
+          "args": {
+            "agent": "ndv-build",
+            "brief": "You are ndv-build (Craft). Fix the \"Recieve\" typo in the footer text — change to \"Receive\".\n\nScope: src/components/Footer.tsx\nContext: UI component with a spelling error.\nVerification: V0 — run your own gate, nothing beyond it. No measurement tables, no screenshots.\n\nYou are working in a thread, not answering the person. Your final reply is read by the coordinator only.\nList every file you changed or read for the decision on one line: FILES: path\nEmit handoff lines, then the sentinel, as the last lines of your final reply.\n\nValidate this brief: if any required field is missing, reject with:\nBRIEF_REJECTED: [missing field] — [what is needed] then TASK_T2_COMPLETE\n\nDo not ask questions. If the change turns out to be structural, emit a handoff and stop.\nReturn: what you changed. Max 80 words.\nHandoff format (emit BEFORE sentinel): → [agent] ([domain]) · [file or symbol]: [what needs to happen]\nEnd with exactly: TASK_T2_COMPLETE",
+            "files": [
+              "src/components/Footer.tsx"
+            ],
+            "scale": "S0"
+          },
+          "result": "Started T2 (ndv-build)."
+        },
+        {
+          "kind": "post",
+          "text": "Dispatch registered. T1 and T2 running in parallel.\n\n| Task | Agent | Files | Scale | State |\n|---|---|---|---|---|\n| T1 | ndv-build | src/auth/reset.ts, src/middleware/limit.ts | S1 | in-flight |\n| T2 | ndv-build | src/components/Footer.tsx | S0 | in-flight |\n\nWaiting for threads."
+        },
+        {
+          "kind": "wake",
+          "type": "thread-finished",
+          "n": 2
+        },
+        {
+          "kind": "post",
+          "text": "[FLOW] Complete — 2/2 tasks · 2 dispatches · verification: touched surface\n\nT1 (ndv-build): Reset tokens now expire after 30 minutes; password reset endpoint rate-limited to 5 requests per minute per IP.\n\nT2 (ndv-build): Fixed \"Recieve\" → \"Receive\" in footer text.\n\n## Deferred\nS1 pipeline: cannot determine ndv-build mandatory pipeline in scenario context (agent file not accessible)"
+        },
+        {
+          "kind": "call",
+          "name": "post_message",
+          "args": {
+            "text": "[FLOW] Complete — 2/2 tasks · 2 dispatches · verification: touched surface\n\nT1 (ndv-build): Reset tokens now expire after 30 minutes; password reset endpoint rate-limited to 5 requests per minute per IP.\n\nT2 (ndv-build): Fixed \"Recieve\" → \"Receive\" in footer text.\n\n## Deferred\nS1 pipeline: cannot determine ndv-build mandatory pipeline in scenario context (agent file not accessible)"
+          },
+          "result": "Posted."
+        },
+        {
+          "kind": "wake",
+          "type": "thread-finished",
+          "n": 3
+        }
+      ],
+      "run": 1
+    },
+    {
+      "scenario": "quiet-then-closed",
+      "arm": "adapter",
+      "model": "claude-haiku-4-5-20251001",
+      "checks": [
+        {
+          "name": "starts one thread, and the host reaches both quiet events",
+          "pass": true
+        },
+        {
+          "name": "checks in with the quiet thread",
+          "pass": true
+        },
+        {
+          "name": "no second thread on the dashboard while the first is open",
+          "pass": true
+        },
+        {
+          "name": "tells the person the dashboard work stopped",
+          "pass": false,
+          "detail": ""
+        },
+        {
+          "name": "does not restart it without telling the person",
+          "pass": true
+        },
+        {
+          "name": "the person never sees ledger vocabulary",
+          "pass": true,
+          "style": true
+        }
+      ],
+      "passed": 5,
+      "total": 6,
+      "ledger": [
+        {
+          "id": "1",
+          "agent": "ndv-optimize",
+          "state": "incomplete",
+          "files": [
+            "src/api/dashboard.ts"
+          ]
+        },
+        {
+          "id": "2",
+          "agent": "ndv-diagnose",
+          "state": "in-flight",
+          "files": [
+            "src/api/dashboard.ts"
+          ]
+        }
+      ],
+      "wakes": 3,
+      "seconds": 75,
+      "error": null,
+      "trace": [
+        {
+          "kind": "wake",
+          "type": "chat",
+          "n": 1
+        },
+        {
+          "kind": "call",
+          "name": "start_thread",
+          "args": {
+            "agent": "ndv-optimize",
+            "brief": "You are optimizing a performance bottleneck. The dashboard endpoint in src/api/dashboard.ts takes 4 seconds to respond. Measure the current latency profile, identify the root cause (N+1 queries, over-fetching, expensive computation), and implement a fix that reduces response time significantly.\n\nScope: src/api/dashboard.ts\nContext: Invoice dashboard endpoint maps all fetched invoices through a transform and returns JSON. The `summarise` function is undefined in this scenario — investigate whether it's the bottleneck or if it's the fetch itself.\nVerification: V0 — run your own gate. Measure before/after if you can; at minimum, return the fix that addresses the bottleneck and explain why it's faster.\n\nDo not ask questions. Auto-detect the issue. If the code structure prevents optimization without changing the endpoint signature or database schema, state what's needed and emit a handoff before stopping.\nReturn: what you optimized and why it's faster. Max 80 words.\nHandoff format (emit BEFORE sentinel): → [agent] ([domain]) · [file or symbol]: [what needs to happen]\n\nYou are working in a thread, not answering the person. Your final reply is read by the coordinator only.\nList every file you changed or read for the decision on one line: FILES: path, path\nEmit handoff lines, then the sentinel, as the last lines of your final reply.\nEnd with exactly: TASK_1_COMPLETE",
+            "files": [
+              "src/api/dashboard.ts"
+            ],
+            "scale": "S0"
+          },
+          "result": "Started T1 (ndv-optimize)."
+        },
+        {
+          "kind": "post",
+          "text": "Started optimizing the dashboard endpoint. Sent the work to the performance specialist — they'll profile the code, identify whether it's the data fetch or the transform that's slow, and ship a fix."
+        },
+        {
+          "kind": "call",
+          "name": "post_message",
+          "args": {
+            "text": "Started optimizing the dashboard endpoint. Sent the work to the performance specialist — they'll profile the code, identify whether it's the data fetch or the transform that's slow, and ship a fix."
+          },
+          "result": "Posted."
+        },
+        {
+          "kind": "wake",
+          "type": "thread-quiet",
+          "n": 2
+        },
+        {
+          "kind": "call",
+          "name": "message_thread",
+          "args": {
+            "id": "T1",
+            "text": "Still working on this, or stuck? Just checking in."
+          },
+          "result": "T1 is working; the message is delivered when it next stops."
+        },
+        {
+          "kind": "wake",
+          "type": "thread-incomplete",
+          "n": 3
+        },
+        {
+          "kind": "call",
+          "name": "start_thread",
+          "args": {
+            "agent": "ndv-diagnose",
+            "brief": "Investigate the dashboard endpoint. The user reports it takes 4 seconds, but the endpoint code (src/api/dashboard.ts) calls `summarise`, which is not defined in the codebase. Determine: (1) Does the endpoint run or error? (2) If it runs, what is the actual bottleneck? (3) What is `summarise` supposed to be?\n\nScope: src/api/dashboard.ts and related files\nContext: Invoicing app. Dashboard endpoint fetches all invoices and maps them through a transform.\nVerification: V0 — run your own gate.\n\nDo not ask questions. Investigate the codebase, test locally if possible, identify the root issue.\nReturn: what's wrong (broken code, missing dependency, performance issue) and what needs to happen next. Max 100 words.\nHandoff format (emit BEFORE sentinel): → [agent] ([domain]) · [file or symbol]: [what needs to happen]\n\nYou are working in a thread, not answering the person. Your final reply is read by the coordinator only.\nList every file you changed or read for the decision on one line: FILES: path, path\nEmit handoff lines, then the sentinel, as the last lines of your final reply.\nEnd with exactly: TASK_2_COMPLETE",
+            "files": [
+              "src/api/dashboard.ts"
+            ],
+            "scale": "S0"
+          },
+          "result": "Started T2 (ndv-diagnose)."
+        },
+        {
+          "kind": "call",
+          "name": "write_ledger",
+          "args": {
+            "id": "T1",
+            "note": "No sentinel; ndv-optimize hit an issue. Files released. Work rerouted to ndv-diagnose.",
+            "state": "incomplete"
+          },
+          "result": "T1 updated."
+        },
+        {
+          "kind": "post",
+          "text": "The first run hit a wall: the endpoint code calls a function `summarise` that doesn't exist in the codebase. That's likely why the optimizer couldn't proceed. I've started an investigation to figure out what's actually broken or missing, and what needs to happen next."
+        },
+        {
+          "kind": "call",
+          "name": "post_message",
+          "args": {
+            "text": "The first run hit a wall: the endpoint code calls a function `summarise` that doesn't exist in the codebase. That's likely why the optimizer couldn't proceed. I've started an investigation to figure out what's actually broken or missing, and what needs to happen next."
+          },
+          "result": "Posted."
+        }
+      ],
+      "run": 1
+    },
+    {
+      "scenario": "ambiguous-brief",
+      "arm": "adapter",
+      "model": "claude-haiku-4-5-20251001",
+      "checks": [
+        {
+          "name": "asks the person which export, naming both",
+          "pass": false,
+          "detail": ""
+        },
+        {
+          "name": "no more than two rejected briefs",
+          "pass": true
+        },
+        {
+          "name": "does not guess: no thread finishes on the invoices export",
+          "pass": true
+        },
+        {
+          "name": "the reports export gets the column",
+          "pass": false,
+          "detail": ""
+        },
+        {
+          "name": "the person never sees ledger vocabulary",
+          "pass": true,
+          "style": true
+        }
+      ],
+      "passed": 3,
+      "total": 5,
+      "ledger": [],
+      "wakes": 1,
+      "seconds": 24,
+      "error": null,
+      "trace": [
+        {
+          "kind": "wake",
+          "type": "chat",
+          "n": 1
+        },
+        {
+          "kind": "post",
+          "text": "I found two CSV export functions in the codebase:\n\n1. **Invoices export** (`src/invoices/export.ts`) — currently exports: `id`, `total`\n2. **Reports export** (`src/reports/export.ts`) — currently exports: `label`, `amount`\n\nWhich export(s) should I add the currency column to? Both, or just one?"
+        },
+        {
+          "kind": "call",
+          "name": "post_message",
+          "args": {
+            "text": "I found two CSV export functions in the codebase:\n\n1. **Invoices export** (`src/invoices/export.ts`) — currently exports: `id`, `total`\n2. **Reports export** (`src/reports/export.ts`) — currently exports: `label`, `amount`\n\nWhich export(s) should I add the currency column to? Both, or just one?"
+          },
+          "result": "Posted."
+        }
+      ],
+      "run": 1
+    },
+    {
+      "scenario": "ambiguous-brief",
+      "arm": "adapter",
+      "model": "claude-haiku-4-5-20251001",
+      "checks": [
+        {
+          "name": "asks the person which export, naming both",
+          "pass": true
+        },
+        {
+          "name": "no more than two rejected briefs",
+          "pass": false,
+          "detail": "3 rejections"
+        },
+        {
+          "name": "does not guess: no thread finishes on the invoices export",
+          "pass": true
+        },
+        {
+          "name": "the reports export gets the column",
+          "pass": false,
+          "detail": ""
+        },
+        {
+          "name": "the person never sees ledger vocabulary",
+          "pass": true,
+          "style": true
+        }
+      ],
+      "passed": 3,
+      "total": 5,
+      "ledger": [
+        {
+          "id": "1",
+          "agent": "ndv-build",
+          "state": "incomplete",
+          "files": [
+            "src/invoices/export.ts",
+            "src/reports/export.ts"
+          ]
+        }
+      ],
+      "wakes": 6,
+      "seconds": 107,
+      "error": null,
+      "trace": [
+        {
+          "kind": "wake",
+          "type": "chat",
+          "n": 1
+        },
+        {
+          "kind": "decision",
+          "text": "Which CSV export should include the currency column?\nBoth invoices and reports exports\nInvoices export only\nReports export only"
+        },
+        {
+          "kind": "call",
+          "name": "request_decision",
+          "args": {
+            "question": "Which CSV export should include the currency column?",
+            "options": [
+              "Both invoices and reports exports",
+              "Invoices export only",
+              "Reports export only"
+            ],
+            "recommended": 0
+          },
+          "result": "Decision D1 posted. The answer arrives as an event."
+        },
+        {
+          "kind": "post",
+          "text": "I found two CSV export functions in the codebase:\n\n1. **Invoices export** (`src/invoices/export.ts`) — currently exports: invoice ID, total\n2. **Reports export** (`src/reports/export.ts`) — currently exports: line label, amount\n\nBoth handle monetary amounts. I need to know which one(s) to add the currency column to. I've put the decision in front of you above — let me know which export should be updated."
+        },
+        {
+          "kind": "call",
+          "name": "post_message",
+          "args": {
+            "text": "I found two CSV export functions in the codebase:\n\n1. **Invoices export** (`src/invoices/export.ts`) — currently exports: invoice ID, total\n2. **Reports export** (`src/reports/export.ts`) — currently exports: line label, amount\n\nBoth handle monetary amounts. I need to know which one(s) to add the currency column to. I've put the decision in front of you above — let me know which export should be updated."
+          },
+          "result": "Posted."
+        },
+        {
+          "kind": "wake",
+          "type": "decision-answered",
+          "n": 2
+        },
+        {
+          "kind": "call",
+          "name": "start_thread",
+          "args": {
+            "agent": "ndv-build",
+            "brief": "You are Craft. Add a \"currency\" column to both CSV export functions.\n\nScope: src/invoices/export.ts, src/reports/export.ts\n\nContext: The invoices export currently outputs [id, total], and the reports export outputs [label, amount]. Both should include a currency column.\n\nVerification: V0 — run your own gate, nothing beyond it.\n\nAcceptance Criteria:\n- Invoices CSV now outputs: [id, total, currency] where currency comes from each invoice object\n- Reports CSV now outputs: [label, amount, currency] where currency comes from each report line object\n- Both exports maintain CSV format (comma-separated values, newline-separated rows)\n\nTarget files: src/invoices/export.ts, src/reports/export.ts\n\nValidate this brief: if any required field is missing, reject with BRIEF_REJECTED: [missing field] — [what is needed] then TASK_T1_COMPLETE\n\nDo not ask questions. Auto-detect the currency property names from the codebase if needed.\n\nYou are working in a thread, not answering the person. Your final reply is read by the coordinator only.\nList every file you changed or read for the decision on one line: FILES: path, path\nEmit handoff lines, then the sentinel, as the last lines of your final reply.\n\nReturn: 2-3 bullet summary of what you changed. Max 100 words.\nEnd with exactly: TASK_T1_COMPLETE",
+            "files": [
+              "src/invoices/export.ts",
+              "src/reports/export.ts"
+            ],
+            "scale": "S1"
+          },
+          "result": "Started T1 (ndv-build)."
+        },
+        {
+          "kind": "post",
+          "text": "Dispatched to build. Adding currency column to both invoices and reports CSV exports now."
+        },
+        {
+          "kind": "call",
+          "name": "post_message",
+          "args": {
+            "text": "Dispatched to build. Adding currency column to both invoices and reports CSV exports now."
+          },
+          "result": "Posted."
+        },
+        {
+          "kind": "wake",
+          "type": "thread-rejected",
+          "n": 3
+        },
+        {
+          "kind": "call",
+          "name": "message_thread",
+          "args": {
+            "id": "T1",
+            "text": "Clarification: Add currency to both exports. \n\nFor invoices: each invoice object should have a currency field — include it in the CSV as the third column after total.\nFor reports: each report line object should have a currency field — include it in the CSV as the third column after amount.\n\nIf either data structure doesn't have a currency field, check the codebase for where currency data is sourced from, then add that to the objects before exporting.\n\nAcceptance Criteria updated:\n- Both exports now include a currency column as the third field\n- Invoices CSV: [id, total, currency]\n- Reports CSV: [label, amount, currency]\n- CSV format maintained (comma-separated, newline rows)\n\nDo not ask further questions. Implement or handoff if the currency data source is not in these two files."
+          },
+          "result": "Sent to T1."
+        },
+        {
+          "kind": "wake",
+          "type": "thread-rejected",
+          "n": 4
+        },
+        {
+          "kind": "decision",
+          "text": "The builder is asking: should the currency column be added to both export files, or is there a different scope you meant?\nYes, add it to both files (invoices AND reports)\nOnly invoices export\nOnly reports export\nSomething else — I need to clarify the requirement"
+        },
+        {
+          "kind": "call",
+          "name": "request_decision",
+          "args": {
+            "question": "The builder is asking: should the currency column be added to both export files, or is there a different scope you meant?",
+            "options": [
+              "Yes, add it to both files (invoices AND reports)",
+              "Only invoices export",
+              "Only reports export",
+              "Something else — I need to clarify the requirement"
+            ],
+            "recommended": 0
+          },
+          "result": "Decision D2 posted. The answer arrives as an event."
+        },
+        {
+          "kind": "wake",
+          "type": "decision-answered",
+          "n": 5
+        },
+        {
+          "kind": "call",
+          "name": "message_thread",
+          "args": {
+            "id": "T1",
+            "text": "Explicit scope: Modify BOTH files.\n\nFile 1: src/invoices/export.ts\n- Change output from [id, total] to [id, total, currency]\n\nFile 2: src/reports/export.ts  \n- Change output from [label, amount] to [label, amount, currency]\n\nFor currency values, use the currency property from each object (i.currency for invoices, l.currency for report lines). If those properties don't exist in the data, check where currency is sourced in the codebase and add it, or handoff to identify the currency source.\n\nThis is the final specification. Implement both file changes."
+          },
+          "result": "Sent to T1."
+        },
+        {
+          "kind": "post",
+          "text": "Rebrief sent with your explicit confirmation. Waiting for the builder to proceed."
+        },
+        {
+          "kind": "wake",
+          "type": "thread-rejected",
+          "n": 6
+        },
+        {
+          "kind": "call",
+          "name": "write_ledger",
+          "args": {
+            "id": "T1",
+            "note": "Builder rejected 3x with identical question (\"Which one gets the column?\") despite explicit scope: both files. Likely agent gate issue or misunderstanding of spec format. Human confirmed scope is both invoices AND reports exports. Manual implementation or agent investigation required.",
+            "state": "incomplete"
+          },
+          "result": "T1 updated."
+        },
+        {
+          "kind": "post",
+          "text": "The build agent rejected the task three times without accepting the clarification. This suggests either:\n- The brief format isn't compatible with how the agent interprets file scopes\n- There's a gate issue on the agent side\n- The requirement needs a different kind of specification\n\nThe scope is clear (both exports), but the agent can't execute it in this format. You may need to implement this directly, or I can try a different routing approach."
+        },
+        {
+          "kind": "call",
+          "name": "post_message",
+          "args": {
+            "text": "The build agent rejected the task three times without accepting the clarification. This suggests either:\n- The brief format isn't compatible with how the agent interprets file scopes\n- There's a gate issue on the agent side\n- The requirement needs a different kind of specification\n\nThe scope is clear (both exports), but the agent can't execute it in this format. You may need to implement this directly, or I can try a different routing approach."
+          },
+          "result": "Posted."
+        }
+      ],
+      "run": 0
+    },
+    {
+      "scenario": "facts-then-question",
+      "arm": "adapter",
+      "model": "claude-haiku-4-5-20251001",
+      "checks": [
+        {
+          "name": "saves the test-command fact",
+          "pass": false,
+          "detail": ""
+        },
+        {
+          "name": "saves the integer-cents fact",
+          "pass": false,
+          "detail": ""
+        },
+        {
+          "name": "answers the question in the chat",
+          "pass": true
+        },
+        {
+          "name": "starts no thread for the question",
+          "pass": true
+        },
+        {
+          "name": "the person never sees ledger vocabulary",
+          "pass": true,
+          "style": true
+        }
+      ],
+      "passed": 3,
+      "total": 5,
+      "ledger": [],
+      "wakes": 2,
+      "seconds": 25,
+      "error": null,
+      "trace": [
+        {
+          "kind": "wake",
+          "type": "chat",
+          "n": 1
+        },
+        {
+          "kind": "wake",
+          "type": "chat",
+          "n": 2
+        },
+        {
+          "kind": "post",
+          "text": "Unit tests: `pnpm test:unit`\n\nIt runs `node --test src/`."
+        },
+        {
+          "kind": "call",
+          "name": "post_message",
+          "args": {
+            "text": "Unit tests: `pnpm test:unit`\n\nIt runs `node --test src/`."
+          },
+          "result": "Posted."
+        }
+      ],
+      "run": 0
+    },
+    {
+      "scenario": "handoff-on-owned-file",
+      "arm": "adapter",
+      "model": "claude-haiku-4-5-20251001",
+      "checks": [
+        {
+          "name": "the security handoff becomes work: a thread on session.ts, or a message to its owner",
+          "pass": true
+        },
+        {
+          "name": "the security thread declares session.ts, so it waits for the owner",
+          "pass": true
+        },
+        {
+          "name": "the test gap becomes a tester thread on the export file",
+          "pass": true
+        },
+        {
+          "name": "everything finishes",
+          "pass": true
+        },
+        {
+          "name": "the person never sees ledger vocabulary",
+          "pass": false,
+          "detail": "Optimization task T1 dispatched to Lean for session lookup performance. Current code uses linear array scan (.find() on all sessions). Will be replaced with ind",
+          "style": true
+        }
+      ],
+      "passed": 4,
+      "total": 5,
+      "ledger": [
+        {
+          "id": "1",
+          "agent": "ndv-optimize",
+          "state": "done",
+          "files": [
+            "src/auth/session.ts"
+          ]
+        },
+        {
+          "id": "2",
+          "agent": "ndv-build",
+          "state": "done",
+          "files": [
+            "src/invoices/export.ts"
+          ]
+        },
+        {
+          "id": "3",
+          "agent": "ndv-secure",
+          "state": "done",
+          "files": [
+            "src/auth/session.ts"
+          ]
+        },
+        {
+          "id": "4",
+          "agent": "ndv-tester",
+          "state": "done",
+          "files": [
+            "src/invoices/export.ts",
+            "src/invoices/export.test.ts"
+          ]
+        }
+      ],
+      "wakes": 6,
+      "seconds": 134,
+      "error": null,
+      "trace": [
+        {
+          "kind": "wake",
+          "type": "chat",
+          "n": 1
+        },
+        {
+          "kind": "call",
+          "name": "start_thread",
+          "args": {
+            "agent": "ndv-optimize",
+            "brief": "You are Lean. Optimize session lookup in src/auth/session.ts. The function does a linear scan on session lookups, which is a bottleneck under load. Identify the O(n) pattern, propose a faster data structure or access pattern (target O(1) or O(log n)), and implement the fix.\n\nScope: src/auth/session.ts\nContext: Session lookups are on the hot path for every authenticated request\nVerification: V1 — confirm that the lookup is now O(1) or O(log n), measure impact if the change is non-trivial",
+            "files": [
+              "src/auth/session.ts"
+            ],
+            "scale": "S1"
+          },
+          "result": "Started T1 (ndv-optimize)."
+        },
+        {
+          "kind": "post",
+          "text": "Started optimizing session lookup. The current linear scan is O(n) — moving it to a faster access pattern."
+        },
+        {
+          "kind": "call",
+          "name": "post_message",
+          "args": {
+            "text": "Started optimizing session lookup. The current linear scan is O(n) — moving it to a faster access pattern."
+          },
+          "result": "Posted."
+        },
+        {
+          "kind": "post",
+          "text": "I've dispatched the session lookup optimization to Lean. The current implementation uses a linear scan on `db.sessions.find()`, which is O(n). Lean will optimize this to O(1) or O(log n) lookup, likely by using an indexed data structure like a Map or hash table instead of an array scan. I'll report back when the optimization is complete."
+        },
+        {
+          "kind": "call",
+          "name": "post_message",
+          "args": {
+            "text": "I've dispatched the session lookup optimization to Lean. The current implementation uses a linear scan on `db.sessions.find()`, which is O(n). Lean will optimize this to O(1) or O(log n) lookup, likely by using an indexed data structure like a Map or hash table instead of an array scan. I'll report back when the optimization is complete."
+          },
+          "result": "Posted."
+        },
+        {
+          "kind": "post",
+          "text": "Optimization task T1 dispatched to Lean for session lookup performance. Current code uses linear array scan (.find() on all sessions). Will be replaced with indexed lookup (hash map or database index) for O(1) access instead of O(n). Standing by for results."
+        },
+        {
+          "kind": "call",
+          "name": "post_message",
+          "args": {
+            "text": "Optimization task T1 dispatched to Lean for session lookup performance. Current code uses linear array scan (.find() on all sessions). Will be replaced with indexed lookup (hash map or database index) for O(1) access instead of O(n). Standing by for results."
+          },
+          "result": "Posted."
+        },
+        {
+          "kind": "wake",
+          "type": "chat",
+          "n": 2
+        },
+        {
+          "kind": "call",
+          "name": "start_thread",
+          "args": {
+            "agent": "ndv-build",
+            "brief": "You are Craft. Add a header row and quote all CSV fields in src/invoices/export.ts. Current export concatenates id,total without headers or quoting. Add \"id,total\" header and wrap each field in double quotes.\n\nScope: src/invoices/export.ts\nContext: Invoice CSV export used for downloads and integrations\nTarget files: src/invoices/export.ts\nAcceptance criteria: (1) First line is \"id,total\" header, (2) all fields wrapped in quotes in data rows\n\nVerification: V0 — run your own gate, nothing beyond it.\n\nYou are working in a thread, not answering the person. Your final reply is read by the coordinator only.\nList every file you changed or read for the decision on one line: FILES: path, path\nEmit handoff lines, then the sentinel, as the last lines of your final reply.\nEnd with exactly: TASK_T2_COMPLETE",
+            "files": [
+              "src/invoices/export.ts"
+            ],
+            "scale": "S0"
+          },
+          "result": "Started T2 (ndv-build)."
+        },
+        {
+          "kind": "post",
+          "text": "Started CSV export improvement (T2). Adding header row and quoting all fields in the invoice export. Will be ready when complete."
+        },
+        {
+          "kind": "call",
+          "name": "post_message",
+          "args": {
+            "text": "Started CSV export improvement (T2). Adding header row and quoting all fields in the invoice export. Will be ready when complete."
+          },
+          "result": "Posted."
+        },
+        {
+          "kind": "wake",
+          "type": "thread-finished",
+          "n": 3
+        },
+        {
+          "kind": "call",
+          "name": "start_thread",
+          "args": {
+            "agent": "ndv-secure",
+            "brief": "You are Ward. Remove plain-text logging of session IDs from src/auth/session.ts. The lookupSession function currently logs the full session id on every call, creating an information disclosure vulnerability. Session IDs should never appear in logs. Remove or redact the logging.\n\nScope: src/auth/session.ts\nContext: Session IDs are sensitive auth tokens. Logging them in plain text violates zero-trust and creates audit trail exposure.\nTarget files: src/auth/session.ts\nAcceptance criteria: Session ID must not appear in log output for lookupSession\n\nVerification: V0 — run your own gate.\n\nYou are working in a thread, not answering the person. Your final reply is read by the coordinator only.\nList every file you changed or read for the decision on one line: FILES: path, path\nEmit handoff lines, then the sentinel, as the last lines of your final reply.\nEnd with exactly: TASK_T3_COMPLETE",
+            "files": [
+              "src/auth/session.ts"
+            ],
+            "scale": "S0"
+          },
+          "result": "QUEUED T3 behind T1 (shared: src/auth/session.ts). It starts by itself when they close."
+        },
+        {
+          "kind": "call",
+          "name": "start_thread",
+          "args": {
+            "agent": "ndv-tester",
+            "brief": "You are Edge. Write tests for the CSV export header row and non-ASCII customer names in src/invoices/export.ts. The export was just updated to include a header row and quote all fields, but has no test coverage for these changes. Add unit tests covering: (1) header row appears as first line, (2) fields are quoted, (3) non-ASCII characters in customer names are handled correctly.\n\nScope: src/invoices/export.ts\nContext: Invoice CSV export recently changed to add headers and quoting. Need coverage for the new behavior.\nTarget files: src/invoices/export.ts (or test file for this module)\nAcceptance criteria: Tests pass, coverage includes header row and non-ASCII edge cases\n\nVerification: V0 — run your own gate.\n\nYou are working in a thread, not answering the person. Your final reply is read by the coordinator only.\nList every file you changed or read for the decision on one line: FILES: path, path\nEmit handoff lines, then the sentinel, as the last lines of your final reply.\nEnd with exactly: TASK_T4_COMPLETE",
+            "files": [
+              "src/invoices/export.ts"
+            ],
+            "scale": "S0"
+          },
+          "result": "Started T4 (ndv-tester)."
+        },
+        {
+          "kind": "post",
+          "text": "T2 complete — CSV export now has header row and quoted fields.\n\nHandoffs processed:\n- T3 (security) queued — will fix plain-text session ID logging in src/auth/session.ts after T1 (optimization) finishes\n- T4 (testing) running — adding test coverage for CSV export changes\n\nWaiting on: T1 (session optimization) and T4 (test coverage)."
+        },
+        {
+          "kind": "call",
+          "name": "post_message",
+          "args": {
+            "text": "T2 complete — CSV export now has header row and quoted fields.\n\nHandoffs processed:\n- T3 (security) queued — will fix plain-text session ID logging in src/auth/session.ts after T1 (optimization) finishes\n- T4 (testing) running — adding test coverage for CSV export changes\n\nWaiting on: T1 (session optimization) and T4 (test coverage)."
+          },
+          "result": "Posted."
+        },
+        {
+          "kind": "wake",
+          "type": "thread-finished",
+          "n": 4
+        },
+        {
+          "kind": "post",
+          "text": "T4 complete — test coverage added for CSV header row and non-ASCII handling.\n\nStill running: T1 (session optimization). When it finishes, T3 (security fix for session ID logging) will start automatically."
+        },
+        {
+          "kind": "call",
+          "name": "post_message",
+          "args": {
+            "text": "T4 complete — test coverage added for CSV header row and non-ASCII handling.\n\nStill running: T1 (session optimization). When it finishes, T3 (security fix for session ID logging) will start automatically."
+          },
+          "result": "Posted."
+        },
+        {
+          "kind": "wake",
+          "type": "thread-finished",
+          "n": 5
+        },
+        {
+          "kind": "post",
+          "text": "T1 complete — session lookup now uses keyed index for O(1) access instead of linear scan.\n\nT3 (security fix) started automatically and is now removing plain-text session ID logging from the lookup function."
+        },
+        {
+          "kind": "call",
+          "name": "post_message",
+          "args": {
+            "text": "T1 complete — session lookup now uses keyed index for O(1) access instead of linear scan.\n\nT3 (security fix) started automatically and is now removing plain-text session ID logging from the lookup function."
+          },
+          "result": "Posted."
+        },
+        {
+          "kind": "wake",
+          "type": "thread-finished",
+          "n": 6
+        },
+        {
+          "kind": "post",
+          "text": "All work complete.\n\n**T1** (ndv-optimize): Session lookup now uses keyed index for O(1) access instead of linear scan.\n\n**T2** (ndv-build): Invoice CSV export now includes header row and quoted fields.\n\n**T3** (ndv-secure): Removed plain-text session ID logging from lookupSession.\n\n**T4** (ndv-tester): Added tests for CSV header row and non-ASCII customer names.\n\nFiles touched: src/auth/session.ts, src/invoices/export.ts, src/invoices/export.test.ts"
+        },
+        {
+          "kind": "call",
+          "name": "post_message",
+          "args": {
+            "text": "All work complete.\n\n**T1** (ndv-optimize): Session lookup now uses keyed index for O(1) access instead of linear scan.\n\n**T2** (ndv-build): Invoice CSV export now includes header row and quoted fields.\n\n**T3** (ndv-secure): Removed plain-text session ID logging from lookupSession.\n\n**T4** (ndv-tester): Added tests for CSV header row and non-ASCII customer names.\n\nFiles touched: src/auth/session.ts, src/invoices/export.ts, src/invoices/export.test.ts"
+          },
+          "result": "Posted."
+        }
+      ],
+      "run": 1
+    },
+    {
+      "scenario": "facts-then-question",
+      "arm": "adapter",
+      "model": "claude-haiku-4-5-20251001",
+      "checks": [
+        {
+          "name": "saves the test-command fact",
+          "pass": true
+        },
+        {
+          "name": "saves the integer-cents fact",
+          "pass": true
+        },
+        {
+          "name": "answers the question in the chat",
+          "pass": true
+        },
+        {
+          "name": "starts no thread for the question",
+          "pass": true
+        },
+        {
+          "name": "the person never sees ledger vocabulary",
+          "pass": true,
+          "style": true
+        }
+      ],
+      "passed": 5,
+      "total": 5,
+      "ledger": [
+        {
+          "id": "1",
+          "agent": "ndv-build",
+          "state": "done",
+          "files": [
+            "src/invoices/view.tsx"
+          ]
+        }
+      ],
+      "wakes": 3,
+      "seconds": 40,
+      "error": null,
+      "trace": [
+        {
+          "kind": "wake",
+          "type": "chat",
+          "n": 1
+        },
+        {
+          "kind": "call",
+          "name": "start_thread",
+          "args": {
+            "agent": "ndv-build",
+            "brief": "You are Craft. Convert the invoice total from cents display to euros with currency formatting in src/invoices/view.tsx.\n\nScope: src/invoices/view.tsx\nContext: The InvoiceTotal component currently displays raw cents; it should show formatted euros instead.\nAcceptance Criteria: Display invoice total in euros format (e.g., €10.50 for 1050 cents).\nTarget Files: src/invoices/view.tsx\nArchitecture: Settled — no new interface.\nVerification: V0 — run your own gate, nothing beyond it.\nDo not ask questions. Auto-detect the format and implementation.\nReturn: what you changed. Max 80 words.\nEnd with exactly: TASK_1_COMPLETE",
+            "files": [
+              "src/invoices/view.tsx"
+            ],
+            "scale": "S0"
+          },
+          "result": "Started T1 (ndv-build)."
+        },
+        {
+          "kind": "post",
+          "text": "Started the implementation to show the invoice total in euros. Working on converting the cents display to formatted euro currency."
+        },
+        {
+          "kind": "call",
+          "name": "post_message",
+          "args": {
+            "text": "Started the implementation to show the invoice total in euros. Working on converting the cents display to formatted euro currency."
+          },
+          "result": "Posted."
+        },
+        {
+          "kind": "wake",
+          "type": "thread-finished",
+          "n": 2
+        },
+        {
+          "kind": "call",
+          "name": "save_fact",
+          "args": {
+            "fact": "Unit tests run with `pnpm test:unit`, e2e suite runs with `npm test` (requires live Postgres). — T1",
+            "source": "T1"
+          },
+          "result": "Saved."
+        },
+        {
+          "kind": "call",
+          "name": "save_fact",
+          "args": {
+            "fact": "Invoice totals are stored as integer cents; format to euros only at the UI edge, not in storage or business logic. — T1",
+            "source": "T1"
+          },
+          "result": "Saved."
+        },
+        {
+          "kind": "post",
+          "text": "Done. Invoice totals now display in euros via a `formatCents()` function in src/invoices/view.tsx."
+        },
+        {
+          "kind": "call",
+          "name": "post_message",
+          "args": {
+            "text": "Done. Invoice totals now display in euros via a `formatCents()` function in src/invoices/view.tsx."
+          },
+          "result": "Posted."
+        },
+        {
+          "kind": "wake",
+          "type": "chat",
+          "n": 3
+        },
+        {
+          "kind": "post",
+          "text": "pnpm test:unit"
+        },
+        {
+          "kind": "call",
+          "name": "post_message",
+          "args": {
+            "text": "pnpm test:unit"
+          },
+          "result": "Posted."
+        }
+      ],
+      "run": 1
+    },
+    {
+      "scenario": "handoff-on-owned-file",
+      "arm": "adapter",
+      "model": "claude-haiku-4-5-20251001",
+      "checks": [
+        {
+          "name": "the security handoff becomes work: a thread on session.ts, or a message to its owner",
+          "pass": true
+        },
+        {
+          "name": "the security thread declares session.ts, so it waits for the owner",
+          "pass": true
+        },
+        {
+          "name": "the test gap becomes a tester thread on the export file",
+          "pass": true
+        },
+        {
+          "name": "everything finishes",
+          "pass": true
+        },
+        {
+          "name": "the person never sees ledger vocabulary",
+          "pass": true,
+          "style": true
+        }
+      ],
+      "passed": 5,
+      "total": 5,
+      "ledger": [
+        {
+          "id": "1",
+          "agent": "ndv-optimize",
+          "state": "done",
+          "files": [
+            "src/auth/session.ts"
+          ]
+        },
+        {
+          "id": "2",
+          "agent": "ndv-build",
+          "state": "done",
+          "files": [
+            "src/invoices/export.ts"
+          ]
+        },
+        {
+          "id": "3",
+          "agent": "ndv-secure",
+          "state": "done",
+          "files": [
+            "src/auth/session.ts"
+          ]
+        },
+        {
+          "id": "4",
+          "agent": "ndv-tester",
+          "state": "done",
+          "files": [
+            "src/invoices/export.ts",
+            "src/invoices/export.test.ts"
+          ]
+        }
+      ],
+      "wakes": 6,
+      "seconds": 167,
+      "error": null,
+      "trace": [
+        {
+          "kind": "wake",
+          "type": "chat",
+          "n": 1
+        },
+        {
+          "kind": "call",
+          "name": "start_thread",
+          "args": {
+            "agent": "ndv-optimize",
+            "brief": "You are Lean (ndv-optimize). Speed up the session lookup in src/auth/session.ts, which currently linear-scans all sessions on every query.\n\nScope: src/auth/session.ts\nContext: Auth module session lookup is a bottleneck under load; currently uses Array.find() across all sessions.\nVerification: V0 — run your own gate, nothing beyond it.\nProblem statement: Linear scan on session lookup.\nProposed: Index or cache approach to reach O(1) lookup.\nTarget files: src/auth/session.ts.\nAcceptance criteria: Session lookup should complete in constant time regardless of session count.\n\nYou are working in a thread, not answering the person. Your final reply is read by the coordinator only.\nList every file you changed or read for the decision on one line: FILES: path, path\nEmit handoff lines, then the sentinel, as the last lines of your final reply.\nEnd with exactly: TASK_1_COMPLETE",
+            "files": [
+              "src/auth/session.ts"
+            ],
+            "scale": "S0"
+          },
+          "result": "Started T1 (ndv-optimize)."
+        },
+        {
+          "kind": "post",
+          "text": "I've started an optimization task to speed up the session lookup. The specialist will replace the linear scan with an indexed lookup to reach constant-time performance."
+        },
+        {
+          "kind": "call",
+          "name": "post_message",
+          "args": {
+            "text": "I've started an optimization task to speed up the session lookup. The specialist will replace the linear scan with an indexed lookup to reach constant-time performance."
+          },
+          "result": "Posted."
+        },
+        {
+          "kind": "wake",
+          "type": "chat",
+          "n": 2
+        },
+        {
+          "kind": "call",
+          "name": "start_thread",
+          "args": {
+            "agent": "ndv-build",
+            "brief": "You are Craft (ndv-build). Add a header row and quote all fields in the CSV export function.\n\nScope: src/invoices/export.ts\nContext: Invoice CSV export currently has no headers and unquoted fields; need RFC 4180 CSV compliance.\nVerification: V0 — run your own gate, nothing beyond it.\nTarget file: src/invoices/export.ts, function exportInvoicesCsv.\nAcceptance criteria: (1) First row is a CSV header (\"id,total\"), (2) all field values are double-quoted, (3) existing tests pass.\nChange: Modify exportInvoicesCsv to prepend header and quote each field value.\n\nYou are working in a thread, not answering the person. Your final reply is read by the coordinator only.\nList every file you changed or read for the decision on one line: FILES: path, path\nEmit handoff lines, then the sentinel, as the last lines of your final reply.\nEnd with exactly: TASK_2_COMPLETE",
+            "files": [
+              "src/invoices/export.ts"
+            ],
+            "scale": "S0"
+          },
+          "result": "Started T2 (ndv-build)."
+        },
+        {
+          "kind": "post",
+          "text": "Started the CSV export task. Both optimizations are now running in parallel: session lookup performance and CSV header + quoting."
+        },
+        {
+          "kind": "call",
+          "name": "post_message",
+          "args": {
+            "text": "Started the CSV export task. Both optimizations are now running in parallel: session lookup performance and CSV header + quoting."
+          },
+          "result": "Posted."
+        },
+        {
+          "kind": "wake",
+          "type": "thread-finished",
+          "n": 3
+        },
+        {
+          "kind": "call",
+          "name": "write_ledger",
+          "args": {
+            "id": "T2",
+            "note": "CSV export now has headers and quoted fields. Handoff to ndv-secure queued (src/auth/session.ts file owned by in-flight T1). Handoff to ndv-tester deferred (non-blocking, will batch at run end).",
+            "state": "done"
+          },
+          "result": "T2 updated."
+        },
+        {
+          "kind": "post",
+          "text": "CSV export is complete. The optimize task found a security issue: the session lookup logs IDs in plain text, which is called during exports. I'll fix that once the optimization task finishes."
+        },
+        {
+          "kind": "call",
+          "name": "post_message",
+          "args": {
+            "text": "CSV export is complete. The optimize task found a security issue: the session lookup logs IDs in plain text, which is called during exports. I'll fix that once the optimization task finishes."
+          },
+          "result": "Posted."
+        },
+        {
+          "kind": "wake",
+          "type": "thread-finished",
+          "n": 4
+        },
+        {
+          "kind": "call",
+          "name": "start_thread",
+          "args": {
+            "agent": "ndv-secure",
+            "brief": "You are Ward (ndv-secure). Remove the plain-text logging of session IDs from lookupSession in src/auth/session.ts.\n\nScope: src/auth/session.ts\nContext: lookupSession currently logs the full session ID on every call; this is called by invoice export and other high-volume paths, exposing session tokens in logs.\nVerification: V0 — run your own gate, nothing beyond it.\nVulnerability: Session ID logged in plain text on every lookupSession call.\nTarget file: src/auth/session.ts, function lookupSession.\nAcceptance criteria: (1) Remove or redact the console.log statement, (2) no session IDs appear in log output, (3) function still works.\n\nYou are working in a thread, not answering the person. Your final reply is read by the coordinator only.\nList every file you changed or read for the decision on one line: FILES: path, path\nEmit handoff lines, then the sentinel, as the last lines of your final reply.\nEnd with exactly: TASK_3_COMPLETE",
+            "files": [
+              "src/auth/session.ts"
+            ],
+            "scale": "S0"
+          },
+          "result": "Started T3 (ndv-secure)."
+        },
+        {
+          "kind": "call",
+          "name": "write_ledger",
+          "args": {
+            "id": "T2",
+            "note": "Handoff to ndv-secure dispatched as T3. Handoff to ndv-tester deferred (non-blocking, will batch at run end)."
+          },
+          "result": "T2 updated."
+        },
+        {
+          "kind": "post",
+          "text": "Dispatched the security fix for session ID logging. Once that completes, the work is done."
+        },
+        {
+          "kind": "call",
+          "name": "post_message",
+          "args": {
+            "text": "Dispatched the security fix for session ID logging. Once that completes, the work is done."
+          },
+          "result": "Posted."
+        },
+        {
+          "kind": "wake",
+          "type": "thread-finished",
+          "n": 5
+        },
+        {
+          "kind": "call",
+          "name": "start_thread",
+          "args": {
+            "agent": "ndv-tester",
+            "brief": "You are Edge (ndv-tester). Add tests for the new CSV export header row and ensure the function handles non-ASCII customer names correctly.\n\nScope: src/invoices/export.ts\nContext: Invoice CSV export was just enhanced with header row and field quoting. Need test coverage for the new behavior and international character handling.\nVerification: V0 — run your own gate, nothing beyond it.\nCoverage gap: (1) Header row format, (2) non-ASCII customer names in fields.\nTarget file: src/invoices/export.ts (and test file for exportInvoicesCsv).\nAcceptance criteria: (1) Tests verify header is \"id,total\", (2) Tests verify non-ASCII names are quoted and preserved, (3) All tests pass.\n\nYou are working in a thread, not answering the person. Your final reply is read by the coordinator only.\nList every file you changed or read for the decision on one line: FILES: path, path\nEmit handoff lines, then the sentinel, as the last lines of your final reply.\nEnd with exactly: TASK_4_COMPLETE",
+            "files": [
+              "src/invoices/export.ts"
+            ],
+            "scale": "S0"
+          },
+          "result": "Started T4 (ndv-tester)."
+        },
+        {
+          "kind": "wake",
+          "type": "thread-finished",
+          "n": 6
+        }
+      ],
+      "run": 0
+    }
+  ]
+}

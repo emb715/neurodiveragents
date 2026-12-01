@@ -86,7 +86,7 @@ All agents default to parallel execution for 4-8 independent files/items.
 | `agents/` | Agent model files (source of truth) |
 | `humans/` | Human-readable character profiles |
 | `bin/ndv.js` | CLI installer — `ndv install`, `ndv list`, `ndv install-skills` |
-| `test/` | Test suite (14 files — see below) |
+| `test/` | Test suite (19 files — see below) |
 | `docs/` | Authoring guide, ADRs, manifesto |
 | `skills/` | Cognitive module skills |
 | `commands/` | Slash commands (OpenCode) |
@@ -171,6 +171,21 @@ Scoring is deterministic: every check is a pattern on the output (`scripts/behav
 
 **Every new agent must beat the plain model.** `--compare` runs each case twice: once with the agent file, once with a control prompt that knows the agent's lane, the routing table, the handoff format and `BRIEF_REJECTED`, but not the neurotype, primordial rule or domain protocols. The verdict per agent is `EARNS` (more checks passed than the control, and no fewer `finds`), `NO GAIN` or `WORSE`. `--record` writes it to `test/fixtures/agent-evidence.json`, pinned to the agent file and its cases. `validate` fails for any agent added after the original 18 without current `EARNS` evidence on at least two models (authoring guide, step 7).
 
+### Coordinator eval (local, before a release that changes coordinator mode)
+
+`skills/ndv-coordinator` runs Flow as the coordinator of a project chat (`claude-flow --coordinator`). Its eval calls models and is **not** part of `validate`:
+
+```bash
+pnpm run eval:coordinator -- --runs 3 --out experiments/flow-coordinator/eval/results/<name>.json
+```
+
+It runs every case in `test/fixtures/coordinator-cases.json` against three arms on the same wake:
+- a plain coordinator prompt
+- Flow alone
+- Flow plus coordinator mode
+
+Ship only if Flow plus coordinator mode passes more checks than the plain prompt (EARNS) and more than Flow alone (GAIN) on every model. `bin/coordinator-prompt.mjs` builds every coordinator prompt, so the eval measures the text `claude-flow` loads. History and the multi-turn scenario eval are in `experiments/flow-coordinator/`.
+
 ### Test files
 
 | File | What it tests |
@@ -189,6 +204,7 @@ Scoring is deterministic: every check is a pattern on the output (`scripts/behav
 | `test/entry-guard.test.js` | Regression test for the entry-point symlink guard — invoking `bin/ndv.js` via a symlink still runs the command dispatcher |
 | `test/output-style.test.js` | `output-styles/ndv-honest.md` frontmatter, and the claude.ai paste block in `docs/output-style.md` matches the style body |
 | `test/install-output-style.test.js` | `ndv install claude` installs output styles (project and global), never selects one, refreshes stale fleet copies, keeps a user's own file, never writes through a symlink |
+| `test/validate-coordinator.test.js` | Integrity of the coordinator-mode eval fixture (`test/fixtures/coordinator-cases.json`): every case is a wake with a ledger, every check compiles, an empty reply fails, and a correct reply passes each case; static, no LLM calls |
 
 ### Adding or changing an agent
 

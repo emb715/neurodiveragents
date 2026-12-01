@@ -49,6 +49,7 @@ claude-flow                      # default: ndv-flow
 claude-flow ndv-diagnose         # any agent from agents/ndv-*.md
 claude-flow ndv-honest -c        # flags pass through to claude
 claude-flow ndv-honest -p "fix the bug"
+claude-flow --coordinator        # ndv-flow in coordinator mode
 ```
 
 All `claude` flags pass through. The first non-flag argument is the agent name; everything else forwards to `claude`.
@@ -63,7 +64,15 @@ All `claude` flags pass through. The first non-flag argument is the agent name; 
 
 The script does not need to know where agents live. Claude Code is still the host. It scans `.claude/agents/` (project) and `~/.claude/agents/` (global) to resolve `Task(subagent_type: "ndv-X")`. The script only verifies the fleet is installed *somewhere* so dispatch won't silently fail at runtime.
 
+## Coordinator mode: `--coordinator`
+
+`claude-flow --coordinator` runs ndv-flow with the `ndv-coordinator` skill loaded after it (`skills/ndv-coordinator/SKILL.md`). Coordinator mode keeps Flow's protocol but changes how it runs: it answers a question it can answer instead of routing it, writes to the person in plain sentences with no `[FLOW]` blocks or scale tokens, keeps a ledger at `.ndv/ledger.md`, and asks one decision when it needs one. `bin/coordinator-prompt.mjs terminal` builds the prompt: Flow's body, coordinator mode, and the terminal host block. Flow's own file is not edited.
+
+It was measured against a plain coordinator prompt and Flow alone on Haiku 4.5, Sonnet 5 and Opus 5. It beat both on every model, in a single-turn eval and in a multi-turn eval on a real host. The numbers are in `experiments/flow-coordinator/FINDINGS.md`, and `pnpm run eval:coordinator` re-runs the single-turn eval.
+
 ## Known limitation: Flow as conductor
+
+`--coordinator` is the fix for this, measured. The rest of this section describes plain `claude-flow` without it.
 
 `ndv-flow.md` is written for subagent use — its body says *"You do not implement anything. You do not review anything"* and *"Output is signal, not conversation."* As a chat conductor, Flow will refuse to answer directly and try to route every message to a subagent. Three workarounds:
 

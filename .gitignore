@@ -12,3 +12,6 @@ promote-agents.sh
 .env
 .env.*
 !.env.example
+
+# ndv-coordinator state (ledger, chat, thread logs, worktrees)
+.ndv/
