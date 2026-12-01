@@ -110,6 +110,9 @@ test('cli runner: the agent tool list is the only tool set, and the guard hook i
   const settings = JSON.parse(a[a.indexOf('--settings') + 1])
   assert.match(settings.hooks.PreToolUse[0].matcher, /Write/)
   assert.match(settings.hooks.PreToolUse[0].hooks[0].command, /guard-hook\.js" "\/tmp\/wt"/)
+  assert.equal(a[a.indexOf('--setting-sources') + 1], 'project')
+  const off = workerArgs({ systemPrompt: 'S', cwd: '/tmp/wt', tools: ['Read'], projectSettings: false })
+  assert.equal(off[off.indexOf('--setting-sources') + 1], '')
 })
 
 test('cli runner: reads session, tool calls and the result from stream-json', async () => {

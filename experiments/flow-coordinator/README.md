@@ -92,7 +92,7 @@ Add it to **Claude Desktop** in `claude_desktop_config.json` (Settings → Devel
 - **To try it:** start a new chat and ask for something that needs two specialists, such as "add rate limiting to the login endpoint and review it for security". You should see `start_thread` calls, then `next_event` calls while the threads run, then a plain-language report. Check `/abs/path/to/project/.ndv/coordinator/` for the ledger, and `git worktree list` for the threads' checkouts.
 - **Logs** are in `~/Library/Logs/Claude/mcp-server-ndv-coordinator.log` (macOS) or `%APPDATA%\Claude\logs\` (Windows).
 
-Run by hand: `node src/mcp-server.js --repo /path [--workers cli|sdk] [--worker-model m] [--no-worktrees] [--log-content]`. Thread and chat logs keep sizes and outcomes only, unless `--log-content` is set; the store ignores itself in git.
+Run by hand: `node src/mcp-server.js --repo /path [--workers cli|sdk] [--worker-model m] [--no-worktrees] [--log-content] [--no-project-settings]`. Threads read the coordinated repo's `CLAUDE.md` and `.claude/settings.json`, as `claude` does there; `--no-project-settings` turns that off for a repo you don't trust. Thread and chat logs keep sizes and outcomes only, unless `--log-content` is set; the store ignores itself in git.
 
 ## Measuring it
 

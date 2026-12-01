@@ -48,8 +48,8 @@ async function collect(q, onActivity, onProgress) {
 }
 
 export class SdkRunner {
-  constructor({ coordinatorModel, workerModel, cwd, maxTurns } = {}) {
-    Object.assign(this, { coordinatorModel, workerModel, cwd, maxTurns })
+  constructor({ coordinatorModel, workerModel, cwd, maxTurns, projectSettings = true } = {}) {
+    Object.assign(this, { coordinatorModel, workerModel, cwd, maxTurns, projectSettings })
   }
 
   async coordinator({ prompt, systemPrompt, sessionId, tools, onProgress }) {
@@ -91,7 +91,7 @@ export class SdkRunner {
         tools,
         allowedTools: [], // every call goes through the guard
         canUseTool: async (name, input) => workerPermission(name, input, { cwd, tools }),
-        settingSources: ['project'],
+        settingSources: this.projectSettings ? ['project'] : [], // the repo's CLAUDE.md; --no-project-settings drops it
         abortController,
         env: childEnv(), // each thread its own session, even when started from inside Claude Code
         ...(this.workerModel ? { model: this.workerModel } : {}),

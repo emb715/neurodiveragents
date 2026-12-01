@@ -178,9 +178,10 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()
   const repo = resolve(arg('repo', process.cwd()))
   const agentsDir = resolve(arg('agents', DEFAULT_AGENTS_DIR))
   const workers = arg('workers', 'cli')
+  const projectSettings = !process.argv.includes('--no-project-settings')
   const workerRunner = workers === 'sdk'
-    ? new (await import('./runners/sdk.js')).SdkRunner({ workerModel: arg('worker-model'), cwd: repo })
-    : new CliRunner({ workerModel: arg('worker-model') })
+    ? new (await import('./runners/sdk.js')).SdkRunner({ workerModel: arg('worker-model'), cwd: repo, projectSettings })
+    : new CliRunner({ workerModel: arg('worker-model'), projectSettings })
   const queue = new QueueCoordinator()
   const host = new Host({
     storeDir: resolve(arg('store', join(repo, '.ndv', 'coordinator'))),

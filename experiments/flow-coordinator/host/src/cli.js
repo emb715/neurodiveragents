@@ -15,6 +15,7 @@
  *   --max-threads <n>      threads running at once (default 4)
  *   --quiet-minutes <n>    minutes before a check-in (default 120)
  *   --no-worktrees         run every thread in --repo itself
+ *   --no-project-settings  threads ignore the repo's CLAUDE.md and .claude/settings.json (a repo you don't trust)
  *   --log-content          keep full chat text, briefs and replies in <store> (off: sizes and outcomes only)
  *   --quiet                hide the progress lines (tool calls, heartbeats)
  *   --workers sdk|cli      run threads through the Agent SDK (default) or `claude -p`
@@ -43,10 +44,11 @@ if (process.argv.includes('--print-prompt')) {
 const repo = resolve(arg('repo', process.cwd()))
 
 // The coordinator always runs through the SDK here; --workers picks how threads run.
+const projectSettings = !process.argv.includes('--no-project-settings')
 function runnerFor(workers) {
-  const sdk = new SdkRunner({ coordinatorModel: arg('coordinator-model'), workerModel: arg('worker-model'), cwd: repo })
+  const sdk = new SdkRunner({ coordinatorModel: arg('coordinator-model'), workerModel: arg('worker-model'), cwd: repo, projectSettings })
   if (workers !== 'cli') return sdk
-  const cli = new CliRunner({ workerModel: arg('worker-model') })
+  const cli = new CliRunner({ workerModel: arg('worker-model'), projectSettings })
   return { coordinator: a => sdk.coordinator(a), worker: a => cli.worker(a) }
 }
 const host = new Host({

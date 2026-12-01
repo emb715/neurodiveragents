@@ -9,7 +9,11 @@ GitHub's AI-application scan flagged the host twice. Both were real:
 - **Full briefs and replies on disk.** `threads/T<n>.md` kept every brief and reply in full, inside the coordinated repo, and `.ndv/` wasn't gitignored. Now the store writes its own `.gitignore` (`*`), the repo ignores `.ndv/`, and a thread log keeps one line per reply (agent, outcome, sizes, files). `--log-threads` brings back the full text for debugging.
 - **Thread text in the coordinator's wake, unmarked.** A thread's summary, handoffs and rejection reason went into the wake as plain prompt text, so a thread that read a malicious file could steer the coordinator. They now arrive inside `<thread-output>` with a line saying it is data, not instructions, and a closing tag in the text is defused. A second scan round flagged the rest: handoff text in the ledger's "open handoffs" column is now fenced too (one line, with `<`, `>` and `|` defused so it can't add a row or close the fence), and `chat.jsonl` records only sizes unless `--log-content` is set (the flag that replaced `--log-threads`; it covers thread logs and chat).
 
-The fence changes the wake text, so the multi-wake scenarios were re-run on Haiku, coordinator-mode arm only, 2 runs (`host/eval/results/2026-12-01-scenarios-fenced.json`): 41 of 54, against 42 with the v3 text and 43 with the reverted tightening. With the ledger fenced too: 43 of 54 (`2026-12-01-scenarios-fenced-ledger.json`). Within noise both times. The single-turn fixture still shows the unfenced format; it scores answers, not the host.
+The fence changes the wake text, so the multi-wake scenarios were re-run on Haiku, coordinator-mode arm only, 2 runs (`host/eval/results/2026-12-01-scenarios-fenced.json`): 41 of 54, against 42 with the v3 text and 43 with the reverted tightening. With the ledger fenced too: 43 of 54 (`2026-12-01-scenarios-fenced-ledger.json`). Within noise both times.
+
+A third finding said threads shouldn't load the coordinated repo's `CLAUDE.md` and project settings. That is a design choice, not a bug: the repo is one the person chose to work on, and its rules (test commands, the merge gate) are what threads should follow. EMB chose to keep it and add `--no-project-settings` for a repo you don't trust.
+
+The single-turn fixture still shows the unfenced format; it scores answers, not the host.
 
 ## 2026-12-01: first run through Claude Desktop
 

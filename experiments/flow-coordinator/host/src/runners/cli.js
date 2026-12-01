@@ -18,7 +18,7 @@ import { toolCalls } from '../progress.js'
 
 const HOOK = join(dirname(fileURLToPath(import.meta.url)), '..', 'guard-hook.js')
 
-export function workerArgs({ systemPrompt, cwd, tools, sessionId, model, maxTurns }) {
+export function workerArgs({ systemPrompt, cwd, tools, sessionId, model, maxTurns, projectSettings = true }) {
   const list = tools.join(',')
   const settings = {
     hooks: {
@@ -33,7 +33,9 @@ export function workerArgs({ systemPrompt, cwd, tools, sessionId, model, maxTurn
     '--system-prompt', systemPrompt,
     '--tools', list,
     '--allowedTools', list, // nothing outside the list exists; the hook guards writes
-    '--setting-sources', 'project',
+    // The repo's CLAUDE.md and .claude/settings.json, as in a normal session
+    // there. --no-project-settings drops them for a repo you don't trust.
+    '--setting-sources', projectSettings ? 'project' : '',
     '--settings', JSON.stringify(settings),
     '--strict-mcp-config',
     ...(sessionId ? ['--resume', sessionId] : []),
@@ -71,8 +73,8 @@ export function childEnv(env = process.env) {
 }
 
 export class CliRunner {
-  constructor({ workerModel, maxTurns, bin = process.env.NDV_CLAUDE_BIN || 'claude' } = {}) {
-    Object.assign(this, { workerModel, maxTurns, bin })
+  constructor({ workerModel, maxTurns, projectSettings = true, bin = process.env.NDV_CLAUDE_BIN || 'claude' } = {}) {
+    Object.assign(this, { workerModel, maxTurns, projectSettings, bin })
   }
 
   async coordinator() {
@@ -81,7 +83,7 @@ export class CliRunner {
 
   worker({ systemPrompt, prompt, cwd, tools, sessionId, signal, onActivity, onProgress }) {
     return new Promise((resolve, reject) => {
-      const child = spawn(this.bin, workerArgs({ systemPrompt, cwd, tools, sessionId, model: this.workerModel, maxTurns: this.maxTurns }), {
+      const child = spawn(this.bin, workerArgs({ systemPrompt, cwd, tools, sessionId, model: this.workerModel, maxTurns: this.maxTurns, projectSettings: this.projectSettings }), {
         cwd, stdio: ['pipe', 'pipe', 'pipe'], env: childEnv(),
       })
       let sid = sessionId
