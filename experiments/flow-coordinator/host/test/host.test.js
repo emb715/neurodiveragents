@@ -197,7 +197,7 @@ test('a handoff in a finished reply reaches the coordinator and the ledger', asy
   await host.idle()
   assert.match(runner.wakes[1], /→ ndv-secure \(vulnerability\) · src\/auth\/reset\.ts: tokens never expire/)
   assert.equal(host.ledger.get('1').handoffs[0].agent, 'ndv-secure')
-  assert.match(host.ledger.table(), /→ ndv-secure: tokens never expire/)
+  assert.match(host.ledger.table(), /→ ndv-secure: <thread-output>tokens never expire<\/thread-output>/)
   cleanup()
 })
 

@@ -85,9 +85,9 @@ export class Host {
   constructor({
     storeDir, runner, surface, repoRoot = REPO_ROOT, agentsDir = P.DEFAULT_AGENTS_DIR,
     coordinatorPrompt, maxThreads = 4, quietMs = 2 * HOUR, worktrees = true, now = () => Date.now(),
-    log = () => {}, heartbeatMs = 15_000, logThreads = false,
+    log = () => {}, heartbeatMs = 15_000, logContent = false,
   }) {
-    Object.assign(this, { storeDir, runner, surface, repoRoot, agentsDir, maxThreads, quietMs, worktrees, now, log, heartbeatMs, logThreads })
+    Object.assign(this, { storeDir, runner, surface, repoRoot, agentsDir, maxThreads, quietMs, worktrees, now, log, heartbeatMs, logContent })
     mkdirSync(join(storeDir, 'threads'), { recursive: true })
     // The store holds briefs, chat and facts, and lives inside the person's
     // repo. It ignores itself, so a `git add -A` there never commits it.
@@ -184,7 +184,7 @@ export class Host {
         return JSON.stringify({ id: 'T' + r.id, agent: r.agent, state: r.state, files: r.files, summary: r.summary, handoffs: r.handoffs })
       },
       post_message: ({ text }) => {
-        appendFileSync(join(this.storeDir, 'chat.jsonl'), JSON.stringify({ from: 'coordinator', at: this.now(), text }) + '\n')
+        appendFileSync(join(this.storeDir, 'chat.jsonl'), JSON.stringify(this.logContent ? { from: 'coordinator', at: this.now(), text } : { from: 'coordinator', at: this.now(), chars: String(text ?? '').length }) + '\n')
         this.surface.post(text)
         return 'Posted.'
       },
@@ -314,9 +314,9 @@ export class Host {
     if (sessionId) row.sessionId = sessionId
     const r = readReply(text, row.id)
     // Full briefs and replies can carry secrets from the repo or the chat, so
-    // they are kept only with logThreads (--log-threads). By default the log
+    // they are kept only with logContent (--log-content), as is chat text. By default the log
     // records what happened, not what was said.
-    const entry = this.logThreads
+    const entry = this.logContent
       ? `## → T${row.id}\n\n${prompt}\n\n## ← ${row.agent}\n\n${text}\n\n`
       : `- ${new Date(this.now()).toISOString()} ${row.agent}: ${r.rejected ? 'rejected' : r.complete ? 'complete' : 'replied'}; brief ${prompt.length} chars, reply ${text.length} chars; files: ${r.files?.join(', ') || '(none)'}\n`
     appendFileSync(join(this.storeDir, 'threads', `T${row.id}.md`), entry)
